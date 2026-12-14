@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="./brand/favicon.svg" />
+    <link rel="apple-touch-icon" href="./brand/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+
+    <!-- Zero-flash theme & Low-RAM boot initializer -->
+    <script>
+      try {
+        var preset = localStorage.getItem("bozkiredu-theme-preset");
+        var osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var darkMap = { "bw-dark": "#000000", midnight: "#0b0f17" };
+        var lightMap = { "bw-light": "#ffffff", paper: "#f7f4ec", slate: "#f2f5f8" };
+        var valid = darkMap[preset] || lightMap[preset] ? preset : (osDark ? "bw-dark" : "bw-light");
+        var mode = darkMap[valid] ? "dark" : "light";
+        document.documentElement.dataset.theme = mode;
+        document.documentElement.dataset.preset = valid;
+        var cm = document.querySelector('meta[name="color-scheme"]');
+        if (cm) cm.setAttribute("content", mode);
+        var tc = document.createElement("meta");
+        tc.name = "theme-color";
+        tc.id = "theme-color-override";
+        tc.content = darkMap[valid] || lightMap[valid] || "#ffffff";
+        document.head.appendChild(tc);
+        if (localStorage.getItem("bozkiredu-pdf-low-ram") === "1") {
+          document.documentElement.dataset.animations = "off";
+          document.documentElement.dataset.effects = "off";
+        }
+      } catch (e) {}
+    </script>
+
+    <!-- Inline critical CSS for zero-flash ink-fill boot curtain -->
+    <style>
+      #bozkiredu-boot-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background-color: #ffffff;
+        color: #000000;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        transition: opacity 320ms cubic-bezier(0.23, 1, 0.32, 1), transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      :root[data-theme="dark"] #bozkiredu-boot-curtain {
+        background-color: #000000;
+        color: #ffffff;
+      }
+      :root[data-preset="paper"] #bozkiredu-boot-curtain {
+        background-color: #f7f4ec;
+        color: #171411;
+      }
+      :root[data-preset="midnight"] #bozkiredu-boot-curtain {
+        background-color: #0b0f17;
+        color: #f1f5fb;
+      }
+      :root[data-preset="slate"] #bozkiredu-boot-curtain {
+        background-color: #f2f5f8;
+        color: #131c26;
+      }
+      #bozkiredu-boot-curtain.boot-done {
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+      }
+      .boot-wordmark-wrap {
+        position: relative;
+        font-size: 32px;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      .boot-wordmark-ink {
+        display: inline-block;
+        clip-path: inset(0 100% 0 0);
+        animation: bozkir-ink-fill 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .boot-ink-bar {
+        width: 120px;
+        height: 2px;
+        background: currentColor;
+        transform-origin: left center;
+        transform: scaleX(0);
+        animation: bozkir-bar-fill 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .boot-sub {
+        font-size: 12px;
+        opacity: 0.82;
+        letter-spacing: 0.02em;
+      }
+      @keyframes bozkir-ink-fill {
+        from { clip-path: inset(0 100% 0 0); }
+        to { clip-path: inset(0 0% 0 0); }
+      }
+      @keyframes bozkir-bar-fill {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-wordmark-ink,
+        .boot-ink-bar {
+          animation: none;
+          clip-path: none;
+          transform: none;
+        }
+      }
+      :root[data-animations="off"] #bozkiredu-boot-curtain {
+        display: none;
+      }
+    </style>
+
+    <title>KonPLR — BozkırEdu Ücretsiz, Çevrimdışı ve %100 Tarayıcı İçi PDF İş İstasyonu</title>
+    <meta
+      name="description"
+      content="KonPLR (BozkırEdu PDF Stüdyosu): Sunucuya tek bayt yüklemeden PDF birleştir, böl, el yazısıyla imzala, piksellere yakarak kalıcı sansürle, N-Up fotokopi tasarrufu ve gerçek boyutlu kimlik A4 çıktısı al. Ücretsiz, reklamsız, sınırsız ve çevrimdışı PWA."
+    />
+    <meta
+      name="keywords"
+      content="KonPLR, BozkırEdu PDF Stüdyosu, ücretsiz PDF birleştirme, çevrimdışı PDF düzenleyici, tarayıcı içi PDF imzalama, PDF kalıcı sansürleme, PDF bölme, N-Up A4 fotokopi tasarrufu, kimlik fotokopisi A4 dizici, PDF filigran, meta veri temizleme, BozkırEdu"
+    />
+    <meta name="author" content="Deniz Çınar Güven" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://pdf.bozkiredu.org/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:site_name" content="KonPLR — BozkırEdu" />
+    <meta
+      property="og:title"
+      content="KonPLR — BozkırEdu %100 Tarayıcı İçi PDF İş İstasyonu"
+    />
+    <meta
+      property="og:description"
+      content="Dosya limiti, reklam ve sunucu yüklemesi olmadan PDF birleştir, böl, imzala, piksel yakmalı kalıcı sansür uygula, 2-Up/4-Up baskı ve gerçek boyutlu kimlik A4 çıktısı üret."
+    />
+    <meta property="og:url" content="https://pdf.bozkiredu.org/" />
+    <meta property="og:image" content="https://pdf.bozkiredu.org/brand/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="KonPLR — BozkırEdu tarayıcı içi PDF düzenleme iş istasyonu arayüzü"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="KonPLR — BozkırEdu %100 Tarayıcı İçi PDF İş İstasyonu"
+    />
+    <meta
+      name="twitter:description"
+      content="Sunucuya tek bayt yüklemeden PDF birleştir, böl, imzala, kalıcı sansürle ve fotokopi tasarruflu A4 çıktılar hazırla. Ücretsiz, reklamsız, MIT lisanslı çevrimdışı PWA."
+    />
+    <meta name="twitter:image" content="https://pdf.bozkiredu.org/brand/og-cover.png" />
+
+    <!-- Structured Data (SoftwareApplication + FAQPage) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "KonPLR",
+            "alternateName": "BozkırEdu KonPLR PDF Stüdyosu",
+            "url": "https://pdf.bozkiredu.org/",
+            "description": "Ücretsiz, reklamsız, dosya limiti olmayan ve yüzde yüz tarayıcı içi çalışan çevrimdışı PWA PDF birleştirme, bölme, imzalama, piksel yakmalı güvenli sansürleme, N-Up fotokopi tasarrufu ve gerçek boyutlu kimlik A4 dizici iş istasyonu.",
+            "inLanguage": "tr",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Web, Windows, macOS, Linux, Android, iOS",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "author": {
+              "@type": "Person",
+              "name": "Deniz Çınar Güven"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "BozkırAI / BozkırEdu",
+              "url": "https://bozkiredu.org"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "TRY"
+            },
+            "featureList": [
+              "Çoklu PDF ve görsel birleştirme, sürükle-bırak sıralama, 90/180/270 derece döndürme ve aralıkla bölme",
+              "Türkçe karakter tam uyumlu metin kutusu, tarih damgası, onay işareti, hız duyarlı el yazısı Bézier imza ve şeffaf PNG kaşe",
+              "Gerçek Kalıcı Karartma (True Pixel Redaction) ile metin ağacından tam kazıma",
+              "Sayfa ve Bates numaralandırma, çapraz filigran ve tek tıkla meta veri sıfırlama",
+              "2-Up ve 4-Up A4 fotokopi tasarruf çıktısı ve ISO/IEC 7810 ID-1 gerçek boyutlu kimlik kartı A4 dizici",
+              "Defter fotoğrafından kontrast iyileştirmeli A4 PDF, yüksek DPI PNG/JPG ZIP ve .txt / .md metin çıkarma"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "BozkırEdu PDF Stüdyosu dosyalarımı herhangi bir sunucuya yüklüyor mu?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Hayır. Tüm PDF işlemleri yalnızca kendi tarayıcının belleğinde çalışır. Sıkı CSP connect-src 'self' politikası nedeniyle harici sunuculara tek bayt bile gönderilmez."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Güvenli Sansür (True Pixel Redaction) normal siyah kutudan neden farklıdır?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Üst katman siyah dikdörtgen alttaki metni silmez ve kopyala-yapıştır ile veri sızabilir. BozkırEdu PDF Stüdyosu ilgili sayfayı yüksek DPI görüntüye dönüştürüp sansürlü pikselleri kalıcı olarak yakar ve metin ağacını tamamen temizler."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "İnternet olmadan veya okul bilgisayarlarında çalışır mı?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Evet. Yerel PDF.js worker, gömülü Türkçe yazı tipleri ve PWA Service Worker önbelleği sayesinde ilk ziyaretten sonra tamamen çevrimdışı çalışır. Düşük RAM modu animasyonları tek tıkla kapatır."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <!-- Zero-flash ink-fill boot curtain -->
+    <div id="bozkiredu-boot-curtain" aria-hidden="true">
+      <div class="boot-wordmark-wrap">
+        <span class="boot-wordmark-ink"><span style="font-weight:300">Bozkır</span><span style="font-weight:800;font-style:italic">Edu</span><span style="opacity:0.35;margin:0 10px;font-weight:300">|</span><span style="font-weight:300">Kon</span><span style="font-weight:800">PLR</span></span>
+      </div>
+      <div class="boot-ink-bar"></div>
+      <div class="boot-sub">PDF Stüdyosu · %100 Yerel</div>
+    </div>
+
+    <div id="root"></div>
+
+    <noscript>
+      <main style="max-width:720px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.6">
+        <h1>KonPLR — BozkırEdu PDF Stüdyosu (pdf.bozkiredu.org)</h1>
+        <p>
+          Ücretsiz, reklamsız, dosya limiti olmayan ve yüzde yüz tarayıcı içi çalışan çevrimdışı
+          PDF birleştirme, bölme, imzalama, güvenli piksel sansürleme ve A4 baskı düzenleme iş istasyonu.
+          Geliştirici: Deniz Çınar Güven (BozkırAI / BozkırEdu), MIT Lisansı.
+        </p>
+        <h2>Temel Araçlar</h2>
+        <ul>
+          <li>Çoklu PDF ve görsel birleştirme, sıralama, döndürme, boş sayfa ekleme ve bölme</li>
+          <li>Türkçe metin kutusu, el yazısı Bézier imza ve şeffaf PNG kurumsal kaşe</li>
+          <li>Piksel yakmalı Gerçek Kalıcı Sansür (True Pixel Redaction)</li>
+          <li>Sayfa ve Bates numaralandırma, çapraz filigran ve meta veri temizleyici</li>
+          <li>2-Up / 4-Up A4 fotokopi tasarrufu ve gerçek boyutlu kimlik kartı A4 dizici</li>
+          <li>Defter fotoğrafından A4 PDF, yüksek DPI PNG/JPG ZIP ve .txt / .md metin çıkarma</li>
+        </ul>
+        <p>PDF iş istasyonunu tarayıcınızda yerel olarak çalıştırmak için JavaScript'i etkinleştirin.</p>
+      </main>
+    </noscript>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

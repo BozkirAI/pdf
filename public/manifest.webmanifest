@@ -1,0 +1,32 @@
+{
+  "name": "KonPLR — BozkırEdu PDF Stüdyosu",
+  "short_name": "KonPLR",
+  "description": "Ücretsiz, reklamsız, dosya limiti olmayan ve %100 tarayıcı içi çalışan çevrimdışı PDF birleştirme, bölme, imzalama, güvenli sansürleme ve baskı düzenleme iş istasyonu.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#000000",
+  "lang": "tr",
+  "categories": ["utilities", "productivity", "education"],
+  "icons": [
+    {
+      "src": "./brand/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

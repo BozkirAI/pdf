@@ -1,0 +1,42 @@
+{
+  "name": "konplr-bozkiredu-pdf",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "KonPLR — BozkırEdu PDF Stüdyosu (%100 tarayıcı içi, ücretsiz, reklamsız, çevrimdışı PWA PDF birleştirme, bölme, imzalama, güvenli sansürleme ve baskı düzenleme iş istasyonu).",
+  "author": "Deniz Çınar Güven (BozkırAI / BozkırEdu)",
+  "license": "MIT",
+  "homepage": "https://pdf.bozkiredu.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BozkirAI/pdf"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "node scripts/copy-assets.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "check:budget": "node scripts/check-budget.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "fflate": "^0.8.2",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.2.133",
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.2",
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/node": "^26.6.12",
+    "playwright": "^1.52.0",
+    "tailwindcss": "^4.1.8",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
