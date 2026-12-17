@@ -173,14 +173,19 @@ describe("Layout Math — N-Up, ID Card ISO-7810 & Page Ranges", () => {
 });
 
 describe("PDF Engine — Sample Generation, Merge, Split, Rotate, Scrub, Numbering & N-Up", () => {
-  it("generates the 4-page Turkish sample PDF with valid structure and metadata", async () => {
-    const bytes = await generateTurkishSamplePdf();
-    expect(bytes.byteLength).toBeGreaterThan(10_000);
+  it("generates the 4-page Turkish and English sample PDFs with valid structure and metadata", async () => {
+    const trBytes = await generateTurkishSamplePdf("tr");
+    expect(trBytes.byteLength).toBeGreaterThan(10_000);
+    const trDoc = await PDFDocument.load(trBytes);
+    expect(trDoc.getPageCount()).toBe(4);
+    expect(trDoc.getTitle()).toContain("BozkırEdu");
+    expect(trDoc.getAuthor()).toContain("Deniz Çınar Güven");
 
-    const doc = await PDFDocument.load(bytes);
-    expect(doc.getPageCount()).toBe(4);
-    expect(doc.getTitle()).toContain("BozkırEdu");
-    expect(doc.getAuthor()).toContain("Deniz Çınar Güven");
+    const enBytes = await generateTurkishSamplePdf("en");
+    expect(enBytes.byteLength).toBeGreaterThan(10_000);
+    const enDoc = await PDFDocument.load(enBytes);
+    expect(enDoc.getPageCount()).toBe(4);
+    expect(enDoc.getTitle()).toContain("Sample Study Notes");
   });
 
   it("merges multiple PDFs + blank page, reorders, and applies 90/180/270 rotations", async () => {

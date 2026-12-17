@@ -12,6 +12,8 @@ import type {
   WorkbenchTool,
   WorkspacePage,
 } from "../types/pdf";
+import type { Locale } from "../lib/i18n";
+import { WORKBENCH_STRINGS } from "../lib/i18nWorkbench";
 import {
   computeIdCardA4Layout,
   computeNUpLayout,
@@ -39,6 +41,7 @@ export type DrawToolMode =
   | "redact";
 
 interface PageCanvasStageProps {
+  locale: Locale;
   tool: WorkbenchTool;
   printSubMode: "nup" | "idcard";
   pages: WorkspacePage[];
@@ -65,6 +68,7 @@ interface PageCanvasStageProps {
 }
 
 export function PageCanvasStage({
+  locale,
   tool,
   printSubMode,
   pages,
@@ -89,18 +93,17 @@ export function PageCanvasStage({
   onAddRedaction,
   onDeleteRedaction,
 }: PageCanvasStageProps): JSX.Element {
+  const t = WORKBENCH_STRINGS[locale];
   const activePage = pages[activePageIndex] ?? null;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageBoxRef = useRef<HTMLDivElement>(null);
   const [canvasDims, setCanvasDims] = useState({ width: 595, height: 842 });
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
 
-  // Spring rotation animation state
   const prevRotRef = useRef<number | null>(null);
   const prevPageIdRef = useRef<string | null>(null);
   const [rotSpringDeg, setRotSpringDeg] = useState(0);
 
-  // Pointer draft state for drawing boxes / arrows / redactions
   const [draftBox, setDraftBox] = useState<{
     x0: number;
     y0: number;
@@ -108,7 +111,6 @@ export function PageCanvasStage({
     y1: number;
   } | null>(null);
 
-  // Dragging existing annotation
   const dragAnnRef = useRef<{
     id: string;
     startClientX: number;
@@ -117,7 +119,6 @@ export function PageCanvasStage({
     origY: number;
   } | null>(null);
 
-  // Detect rotation delta on same page to trigger spring-damped 90° animation
   useEffect(() => {
     if (!activePage) return;
     if (
@@ -137,7 +138,6 @@ export function PageCanvasStage({
     prevRotRef.current = activePage.rotation;
   }, [activePage?.id, activePage?.rotation, lowRam]);
 
-  // Render active PDF page to high-DPI canvas
   useEffect(() => {
     if (!activePage || !canvasRef.current) return;
     if (tool === "print") return;
@@ -151,9 +151,7 @@ export function PageCanvasStage({
       .then((dims) => {
         if (!cancelled) setCanvasDims(dims);
       })
-      .catch(() => {
-        // fallback silently
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -188,8 +186,14 @@ export function PageCanvasStage({
     setSelectedAnnId(null);
     const pt = getNormalizedPoint(e);
 
-    if (effectiveDrawMode === "text" || effectiveDrawMode === "date" || effectiveDrawMode === "check") {
-      const today = new Date().toLocaleDateString("tr-TR");
+    if (
+      effectiveDrawMode === "text" ||
+      effectiveDrawMode === "date" ||
+      effectiveDrawMode === "check"
+    ) {
+      const today = new Date().toLocaleDateString(
+        locale === "en" ? "en-US" : "tr-TR"
+      );
       const kind: AnnotationKind = effectiveDrawMode;
       const newAnn: PageAnnotation = {
         id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -198,7 +202,12 @@ export function PageCanvasStage({
         y: Math.max(0.02, Math.min(0.9, pt.y)),
         width: kind === "check" ? 0.045 : kind === "date" ? 0.18 : 0.28,
         height: kind === "check" ? 0.035 : 0.045,
-        text: kind === "date" ? today : kind === "text" ? "Türkçe not metni..." : undefined,
+        text:
+          kind === "date"
+            ? today
+            : kind === "text"
+              ? t.defaultNoteText
+              : undefined,
         fontSize: drawFontSize,
         color: drawColor,
         strokeWidth: 2.5,
@@ -222,8 +231,11 @@ export function PageCanvasStage({
   const handleStagePointerMove = (e: PointerEvent) => {
     if (dragAnnRef.current && stageBoxRef.current) {
       const rect = stageBoxRef.current.getBoundingClientRect();
-      const dx = (e.clientX - dragAnnRef.current.startClientX) / Math.max(1, rect.width);
-      const dy = (e.clientY - dragAnnRef.current.startClientY) / Math.max(1, rect.height);
+      const dx =
+        (e.clientX - dragAnnRef.current.startClientX) / Math.max(1, rect.width);
+      const dy =
+        (e.clientY - dragAnnRef.current.startClientY) /
+        Math.max(1, rect.height);
       onUpdateAnnotation(dragAnnRef.current.id, {
         x: Math.max(0, Math.min(0.95, dragAnnRef.current.origX + dx)),
         y: Math.max(0, Math.min(0.95, dragAnnRef.current.origY + dy)),
@@ -272,7 +284,10 @@ export function PageCanvasStage({
           color: drawColor,
           strokeWidth: 2.4,
         });
-      } else if (effectiveDrawMode === "highlight" || effectiveDrawMode === "rect") {
+      } else if (
+        effectiveDrawMode === "highlight" ||
+        effectiveDrawMode === "rect"
+      ) {
         onAddAnnotation({
           id: `ann-${Date.now()}`,
           kind: effectiveDrawMode,
@@ -289,7 +304,6 @@ export function PageCanvasStage({
     setDraftBox(null);
   };
 
-  // --- PRINT MODE LIVE ANIMATED PREVIEW (N-Up or ID Card A4) ---
   const nupPreviewPlan = useMemo(() => {
     if (tool !== "print" || printSubMode !== "nup" || pages.length === 0) {
       return null;
@@ -314,7 +328,7 @@ export function PageCanvasStage({
   if (tool === "print") {
     return (
       <section
-        aria-label="Baskı ve kimlik A4 canlı önizleme"
+        aria-label={t.printPreviewAria}
         class="flex h-full flex-col overflow-hidden"
         style={{ backgroundColor: "var(--surface-subtle)" }}
       >
@@ -327,13 +341,13 @@ export function PageCanvasStage({
         >
           <span class="font-semibold">
             {printSubMode === "nup"
-              ? `Fotokopi Tasarruf Önizlemesi (${nupConfig.pagesPerSheet}-Up A4)`
-              : "Resmi Evrak Kimlik Kartı A4 Önizlemesi (ISO 85,6 × 53,98 mm)"}
+              ? t.nupPreviewTitle(nupConfig.pagesPerSheet)
+              : t.idCardPreviewTitle}
           </span>
           <span class="font-mono-code" style={{ color: "var(--ink-muted)" }}>
             {printSubMode === "nup" && nupPreviewPlan
-              ? `${pages.length} sayfa → ${nupPreviewPlan.sheetCount} A4 yaprağı`
-              : "1:1 Gerçek Fiziksel Ölçek"}
+              ? t.nupSheetSummary(pages.length, nupPreviewPlan.sheetCount)
+              : t.idCardScaleBadge}
           </span>
         </div>
 
@@ -352,13 +366,18 @@ export function PageCanvasStage({
                 {nupPreviewPlan.slots
                   .filter((s) => s.sheetIndex === 0)
                   .map((slot, i) => {
-                    const leftPct = (slot.draw.x / nupPreviewPlan.sheetWidthPt) * 100;
+                    const leftPct =
+                      (slot.draw.x / nupPreviewPlan.sheetWidthPt) * 100;
                     const topPct =
-                      ((nupPreviewPlan.sheetHeightPt - slot.draw.y - slot.draw.height) /
+                      ((nupPreviewPlan.sheetHeightPt -
+                        slot.draw.y -
+                        slot.draw.height) /
                         nupPreviewPlan.sheetHeightPt) *
                       100;
-                    const wPct = (slot.draw.width / nupPreviewPlan.sheetWidthPt) * 100;
-                    const hPct = (slot.draw.height / nupPreviewPlan.sheetHeightPt) * 100;
+                    const wPct =
+                      (slot.draw.width / nupPreviewPlan.sheetWidthPt) * 100;
+                    const hPct =
+                      (slot.draw.height / nupPreviewPlan.sheetHeightPt) * 100;
                     const pg = pages[slot.sourceIndex];
 
                     return (
@@ -371,27 +390,33 @@ export function PageCanvasStage({
                           top: `${topPct}%`,
                           width: `${wPct}%`,
                           height: `${hPct}%`,
-                          borderColor: nupConfig.drawBorders ? "#525252" : "#e5e5e5",
-                          borderStyle: nupConfig.drawBorders ? "solid" : "dashed",
+                          borderColor: nupConfig.drawBorders
+                            ? "#525252"
+                            : "#e5e5e5",
+                          borderStyle: nupConfig.drawBorders
+                            ? "solid"
+                            : "dashed",
                         }}
                       >
                         <span class="font-mono-code rounded bg-black px-2 py-0.5 text-xs font-bold text-white">
-                          Sayfa {slot.sourceIndex + 1}
+                          {t.nupPageChip(slot.sourceIndex + 1)}
                         </span>
                         <span class="mt-1.5 max-w-full truncate text-[11px] text-neutral-500">
-                          {pg?.sourceName ?? "Belge"}
+                          {pg?.sourceName ?? t.nupDocFallback}
                         </span>
                       </div>
                     );
                   })}
               </div>
             ) : (
-              <div class="panel-frame max-w-md p-6 text-center text-sm" style={{ color: "var(--ink-secondary)" }}>
-                N-Up fotokopi tasarruf çıktısı için soldan PDF yükle veya örnek belgeyi aç.
+              <div
+                class="panel-frame max-w-md p-6 text-center text-sm"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                {t.nupEmptyPrompt}
               </div>
             )
           ) : (
-            /* ISO ID-1 Card A4 Preview */
             <div
               key={`idcard-${idCardConfig.layout}`}
               class="relative rounded-lg border bg-white shadow-xl"
@@ -413,25 +438,29 @@ export function PageCanvasStage({
                     key: "front",
                     rect: idCardLayout.front,
                     img: idCardConfig.frontDataUrl,
-                    label: "Ön Yüz (85,6 × 53,98 mm)",
+                    label: t.idCardFrontLabel,
                     idx: 0,
                   },
                   {
                     key: "back",
                     rect: idCardLayout.back,
                     img: idCardConfig.backDataUrl,
-                    label: "Arka Yüz (85,6 × 53,98 mm)",
+                    label: t.idCardBackLabel,
                     idx: 1,
                   },
                 ] as const
               ).map((slot) => {
                 const leftPct = (slot.rect.x / idCardLayout.sheetWidthPt) * 100;
                 const topPct =
-                  ((idCardLayout.sheetHeightPt - slot.rect.y - slot.rect.height) /
+                  ((idCardLayout.sheetHeightPt -
+                    slot.rect.y -
+                    slot.rect.height) /
                     idCardLayout.sheetHeightPt) *
                   100;
-                const wPct = (slot.rect.width / idCardLayout.sheetWidthPt) * 100;
-                const hPct = (slot.rect.height / idCardLayout.sheetHeightPt) * 100;
+                const wPct =
+                  (slot.rect.width / idCardLayout.sheetWidthPt) * 100;
+                const hPct =
+                  (slot.rect.height / idCardLayout.sheetHeightPt) * 100;
 
                 return (
                   <div
@@ -443,7 +472,9 @@ export function PageCanvasStage({
                       top: `${topPct}%`,
                       width: `${wPct}%`,
                       height: `${hPct}%`,
-                      borderColor: idCardConfig.drawCutMarks ? "#404040" : "#d4d4d4",
+                      borderColor: idCardConfig.drawCutMarks
+                        ? "#404040"
+                        : "#d4d4d4",
                       borderStyle: slot.img ? "solid" : "dashed",
                     }}
                   >
@@ -470,11 +501,10 @@ export function PageCanvasStage({
 
   return (
     <section
-      aria-label="Canlı PDF sayfa tuvali"
+      aria-label={t.canvasSectionAria}
       class="flex h-full flex-col overflow-hidden"
       style={{ backgroundColor: "var(--surface-subtle)" }}
     >
-      {/* Canvas Zoom & Navigation Bar */}
       <div
         class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs"
         style={{
@@ -487,19 +517,21 @@ export function PageCanvasStage({
             type="button"
             disabled={activePageIndex <= 0}
             onClick={() => onSelectPageIndex(activePageIndex - 1)}
-            aria-label="Önceki sayfa"
+            aria-label={t.prevPageAria}
             class="pressable btn-subtle flex h-7 w-7 items-center justify-center"
           >
             <IconChevronLeft size={14} />
           </button>
           <span class="font-mono-code min-w-[68px] text-center font-semibold tabular-nums">
-            {pages.length > 0 ? `${activePageIndex + 1} / ${pages.length}` : "0 / 0"}
+            {pages.length > 0
+              ? `${activePageIndex + 1} / ${pages.length}`
+              : "0 / 0"}
           </span>
           <button
             type="button"
             disabled={activePageIndex >= pages.length - 1}
             onClick={() => onSelectPageIndex(activePageIndex + 1)}
-            aria-label="Sonraki sayfa"
+            aria-label={t.nextPageAria}
             class="pressable btn-subtle flex h-7 w-7 items-center justify-center"
           >
             <IconChevronRight size={14} />
@@ -509,8 +541,10 @@ export function PageCanvasStage({
         <div class="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onZoomChange(Math.max(0.5, Number((zoom - 0.15).toFixed(2))))}
-            aria-label="Uzaklaştır"
+            onClick={() =>
+              onZoomChange(Math.max(0.5, Number((zoom - 0.15).toFixed(2))))
+            }
+            aria-label={t.zoomOutAria}
             class="pressable btn-subtle flex h-7 w-7 items-center justify-center"
           >
             <IconMinus size={14} />
@@ -519,14 +553,16 @@ export function PageCanvasStage({
             type="button"
             onClick={() => onZoomChange(1)}
             class="pressable btn-subtle font-mono-code px-2 py-1 text-[11px] font-semibold tabular-nums"
-            title="Yakınlaştırmayı %100 yap"
+            title={t.zoomResetTitle}
           >
             {Math.round(zoom * 100)}%
           </button>
           <button
             type="button"
-            onClick={() => onZoomChange(Math.min(2.2, Number((zoom + 0.15).toFixed(2))))}
-            aria-label="Yakınlaştır"
+            onClick={() =>
+              onZoomChange(Math.min(2.2, Number((zoom + 0.15).toFixed(2))))
+            }
+            aria-label={t.zoomInAria}
             class="pressable btn-subtle flex h-7 w-7 items-center justify-center"
           >
             <IconPlus size={14} />
@@ -535,7 +571,7 @@ export function PageCanvasStage({
             <button
               type="button"
               onClick={onRotateActive}
-              aria-label="Aktif sayfayı 90 derece döndür"
+              aria-label={t.rotateActiveAria}
               class="pressable btn-subtle ms-1 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
             >
               <IconRotateCw size={13} />
@@ -545,11 +581,13 @@ export function PageCanvasStage({
         </div>
       </div>
 
-      {/* Scrollable Stage */}
       <div class="flex flex-1 items-start justify-center overflow-auto p-5 thin-scroll sm:p-8">
         {!activePage ? (
-          <div class="panel-frame my-auto max-w-md p-6 text-center text-sm" style={{ color: "var(--ink-secondary)" }}>
-            Görüntülenecek sayfa yok. Soldaki panelden PDF/görsel ekle veya yeni boş sayfa oluştur.
+          <div
+            class="panel-frame my-auto max-w-md p-6 text-center text-sm"
+            style={{ color: "var(--ink-secondary)" }}
+          >
+            {t.canvasEmptyPrompt}
           </div>
         ) : (
           <div
@@ -558,18 +596,20 @@ export function PageCanvasStage({
             onPointerMove={handleStagePointerMove}
             onPointerUp={handleStagePointerUp}
             class={`canvas-rotate-spring relative select-none overflow-hidden rounded-sm bg-white shadow-xl ${
-              effectiveDrawMode === "select" ? "cursor-default" : "cursor-crosshair"
+              effectiveDrawMode === "select"
+                ? "cursor-default"
+                : "cursor-crosshair"
             }`}
             style={{
               width: `${canvasDims.width}px`,
               height: `${canvasDims.height}px`,
-              transform: rotSpringDeg !== 0 ? `rotate(${rotSpringDeg}deg)` : undefined,
+              transform:
+                rotSpringDeg !== 0 ? `rotate(${rotSpringDeg}deg)` : undefined,
               outline: "1px solid var(--border-hairline)",
             }}
           >
             <canvas ref={canvasRef} class="block" />
 
-            {/* Live Watermark Preview */}
             {watermark.enabled && watermark.text.trim() && (
               <div
                 aria-hidden="true"
@@ -589,7 +629,6 @@ export function PageCanvasStage({
               </div>
             )}
 
-            {/* Live Page Numbering Preview */}
             {numbering.enabled && (
               <div
                 aria-hidden="true"
@@ -619,7 +658,6 @@ export function PageCanvasStage({
               </div>
             )}
 
-            {/* Interactive Annotations Overlay */}
             {activePage.annotations.map((ann) => {
               const isSelected = selectedAnnId === ann.id;
               return (
@@ -644,7 +682,8 @@ export function PageCanvasStage({
                     left: `${ann.x * 100}%`,
                     top: `${ann.y * 100}%`,
                     width: ann.kind === "arrow" ? "100%" : `${ann.width * 100}%`,
-                    height: ann.kind === "arrow" ? "100%" : `${ann.height * 100}%`,
+                    height:
+                      ann.kind === "arrow" ? "100%" : `${ann.height * 100}%`,
                     inset: ann.kind === "arrow" ? 0 : undefined,
                     pointerEvents: ann.kind === "arrow" ? "none" : "auto",
                     cursor: "move",
@@ -690,7 +729,7 @@ export function PageCanvasStage({
                         })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      aria-label="PDF metin açıklaması"
+                      aria-label={t.annTextAria}
                       rows={1}
                       class="h-full w-full resize-none bg-transparent p-0.5 leading-tight focus:bg-white/80 focus:outline-none"
                       style={{
@@ -704,7 +743,7 @@ export function PageCanvasStage({
                     ann.imageDataUrl && (
                       <img
                         src={ann.imageDataUrl}
-                        alt={ann.kind === "signature" ? "El yazısı imza" : "Kurumsal kaşe"}
+                        alt={ann.kind === "signature" ? t.annSigAlt : t.annStampAlt}
                         class="h-full w-full object-contain"
                         draggable={false}
                       />
@@ -731,7 +770,7 @@ export function PageCanvasStage({
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => onDeleteAnnotation(ann.id)}
-                      aria-label="Eklemeyi kaldır"
+                      aria-label={t.annRemoveAria}
                       class="absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-black text-white shadow"
                     >
                       <IconX size={11} />
@@ -741,7 +780,6 @@ export function PageCanvasStage({
               );
             })}
 
-            {/* True Redaction Boxes Overlay + Scanner Laser & Seal */}
             {activePage.redactions.map((box) => (
               <div
                 key={box.id}
@@ -752,21 +790,23 @@ export function PageCanvasStage({
                   top: `${box.y * 100}%`,
                   width: `${box.width * 100}%`,
                   height: `${box.height * 100}%`,
-                  border: box.sealed ? "1px solid #000000" : "1.5px dashed #ef4444",
+                  border: box.sealed
+                    ? "1px solid #000000"
+                    : "1.5px dashed #ef4444",
                 }}
               >
                 {laserScanActive && <div class="redaction-laser-line" />}
                 {box.sealed && (
                   <div class="redaction-sealed-badge flex h-full w-full items-center justify-center gap-1 px-1 text-[9px] font-bold tracking-wider text-white/80">
                     <IconShieldCheck size={10} />
-                    <span>MÜHÜRLENDİ</span>
+                    <span>{t.redactionSealed}</span>
                   </div>
                 )}
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onDeleteRedaction(box.id)}
-                  aria-label="Sansür kutusunu kaldır"
+                  aria-label={t.redactionRemoveAria}
                   class="absolute right-0.5 top-0.5 hidden h-4 w-4 items-center justify-center rounded bg-white text-black group-hover:flex"
                 >
                   <IconX size={10} />
@@ -774,7 +814,6 @@ export function PageCanvasStage({
               </div>
             ))}
 
-            {/* Active drag draft rectangle */}
             {draftBox && (
               <div
                 aria-hidden="true"

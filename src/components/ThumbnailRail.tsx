@@ -1,10 +1,13 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { SourceDocument, WorkspacePage } from "../types/pdf";
+import type { Locale } from "../lib/i18n";
+import { WORKBENCH_STRINGS } from "../lib/i18nWorkbench";
 import { renderThumbnailDataUrl } from "../lib/pdfRenderer";
 import { IconPlus, IconRotateCw, IconShieldCheck, IconTrash, IconUpload } from "./Icons";
 
 interface ThumbnailRailProps {
+  locale: Locale;
   pages: WorkspacePage[];
   sources: Map<string, SourceDocument>;
   activePageId: string | null;
@@ -19,6 +22,7 @@ interface ThumbnailRailProps {
 }
 
 export function ThumbnailRail({
+  locale,
   pages,
   sources,
   activePageId,
@@ -31,16 +35,15 @@ export function ThumbnailRail({
   onAddFiles,
   onInsertBlank,
 }: ThumbnailRailProps): JSX.Element {
+  const t = WORKBENCH_STRINGS[locale];
   const [thumbMap, setThumbMap] = useState<Record<string, string>>({});
   const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-  // FLIP animation refs
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map());
   const shouldFlipRef = useRef(false);
 
-  // Render thumbnails lazily per page signature (id + rotation + blankStyle)
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -63,7 +66,6 @@ export function ThumbnailRail({
     };
   }, [pages, sources, thumbMap]);
 
-  // Execute FLIP Play step after reorder commits to DOM
   useLayoutEffect(() => {
     if (!shouldFlipRef.current || lowRam) {
       shouldFlipRef.current = false;
@@ -78,9 +80,8 @@ export function ThumbnailRail({
 
     const prevRects = prevRectsRef.current;
     const elementsToPlay: HTMLElement[] = [];
-
-    // Batch all DOM reads first (zero layout thrash)
     const deltas = new Map<HTMLElement, number>();
+
     for (const [id, el] of cardRefs.current.entries()) {
       const first = prevRects.get(id);
       if (!first) continue;
@@ -92,14 +93,12 @@ export function ThumbnailRail({
       }
     }
 
-    // Batch invert writes
     for (const [el, dy] of deltas.entries()) {
       el.style.transition = "none";
       el.style.transform = `translateY(${dy}px)`;
     }
 
     if (elementsToPlay.length > 0) {
-      // Force one style flush then animate cleanly on GPU compositor
       void document.body.offsetHeight;
       requestAnimationFrame(() => {
         for (const el of elementsToPlay) {
@@ -127,7 +126,7 @@ export function ThumbnailRail({
 
   return (
     <aside
-      aria-label="Sayfa küçük resimleri"
+      aria-label={t.thumbAsideAria}
       class="flex h-full flex-col border-e"
       style={{
         borderColor: "var(--border-hairline)",
@@ -138,27 +137,27 @@ export function ThumbnailRail({
         class="flex flex-wrap items-center justify-between gap-1.5 border-b px-2.5 py-2"
         style={{ borderColor: "var(--border-hairline)" }}
       >
-        <span class="text-xs font-bold tracking-tight whitespace-nowrap">
-          Sayfalar ({pages.length})
+        <span class="whitespace-nowrap text-xs font-bold tracking-tight">
+          {t.thumbHeader(pages.length)}
         </span>
         <div class="flex items-center gap-1">
           <button
             type="button"
             onClick={onAddFiles}
             class="pressable btn-subtle inline-flex items-center gap-1 px-1.5 py-1 text-[11px] font-semibold"
-            title="Başka PDF veya görsel ekle ve birleştir"
+            title={t.thumbAddTitle}
           >
             <IconUpload size={11} />
-            <span>Ekle</span>
+            <span>{t.thumbAdd}</span>
           </button>
           <button
             type="button"
             onClick={onInsertBlank}
             class="pressable btn-subtle inline-flex items-center gap-1 px-1.5 py-1 text-[11px] font-semibold"
-            title="Boş not sayfası ekle"
+            title={t.thumbBlankTitle}
           >
             <IconPlus size={11} />
-            <span>Boş</span>
+            <span>{t.thumbBlank}</span>
           </button>
         </div>
       </div>
@@ -172,7 +171,7 @@ export function ThumbnailRail({
               color: "var(--ink-muted)",
             }}
           >
-            Henüz sayfa yok. PDF, fotoğraf ekle veya boş not sayfası oluştur.
+            {t.thumbEmpty}
           </div>
         ) : (
           pages.map((page, index) => {
@@ -237,7 +236,7 @@ export function ThumbnailRail({
                       type="checkbox"
                       checked={page.selected}
                       onChange={() => onToggleCheck(page.id)}
-                      aria-label={`Sayfa ${index + 1} seç`}
+                      aria-label={t.thumbSelectAria(index + 1)}
                       class="h-3.5 w-3.5 accent-current"
                     />
                     <span class="font-mono-code tabular-nums">
@@ -248,7 +247,7 @@ export function ThumbnailRail({
                   <div class="flex items-center gap-0.5">
                     {page.redactions.length > 0 && (
                       <span
-                        title={`${page.redactions.length} sansür alanı`}
+                        title={t.thumbRedactionCountTitle(page.redactions.length)}
                         class="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-bold"
                         style={{
                           backgroundColor: "var(--inv-bg)",
@@ -261,18 +260,18 @@ export function ThumbnailRail({
                     <button
                       type="button"
                       onClick={() => onRotatePage(page.id, 90)}
-                      aria-label={`Sayfa ${index + 1} saat yönünde 90 derece döndür`}
+                      aria-label={t.thumbRotateAria(index + 1)}
                       class="rounded p-1 opacity-75 hover:opacity-100"
-                      title="90° döndür"
+                      title={t.thumbRotateTitle}
                     >
                       <IconRotateCw size={12} />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeletePage(page.id)}
-                      aria-label={`Sayfa ${index + 1} sil`}
+                      aria-label={t.thumbDeleteAria(index + 1)}
                       class="rounded p-1 opacity-75 hover:opacity-100"
-                      title="Sayfayı sil"
+                      title={t.thumbDeleteTitle}
                     >
                       <IconTrash size={12} />
                     </button>
@@ -289,19 +288,21 @@ export function ThumbnailRail({
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
-                      alt={`Sayfa ${index + 1} küçük resmi`}
+                      alt={t.thumbAlt(index + 1)}
                       class="mx-auto block max-h-40 w-full object-contain"
                       draggable={false}
                     />
                   ) : (
                     <div class="flex h-32 items-center justify-center text-[11px] text-neutral-400">
-                      Hazırlanıyor...
+                      {t.thumbPreparing}
                     </div>
                   )}
                 </button>
 
-                {/* Keyboard-accessible reorder bar */}
-                <div class="mt-1.5 flex items-center justify-between gap-1 text-[10px]" style={{ color: "var(--ink-muted)" }}>
+                <div
+                  class="mt-1.5 flex items-center justify-between gap-1 text-[10px]"
+                  style={{ color: "var(--ink-muted)" }}
+                >
                   <span class="truncate" title={page.sourceName}>
                     {page.sourceName}
                   </span>
@@ -310,10 +311,10 @@ export function ThumbnailRail({
                       type="button"
                       disabled={index === 0}
                       onClick={() => commitReorder(index, index - 1)}
-                      aria-label={`Sayfa ${index + 1} yukarı taşı`}
+                      aria-label={t.thumbMoveUpAria(index + 1)}
                       class="rounded border px-1 py-0.5 leading-none"
                       style={{ borderColor: "var(--border-hairline)" }}
-                      title="Yukarı taşı"
+                      title={t.thumbMoveUpTitle}
                     >
                       ↑
                     </button>
@@ -321,10 +322,10 @@ export function ThumbnailRail({
                       type="button"
                       disabled={index === pages.length - 1}
                       onClick={() => commitReorder(index, index + 1)}
-                      aria-label={`Sayfa ${index + 1} aşağı taşı`}
+                      aria-label={t.thumbMoveDownAria(index + 1)}
                       class="rounded border px-1 py-0.5 leading-none"
                       style={{ borderColor: "var(--border-hairline)" }}
-                      title="Aşağı taşı"
+                      title={t.thumbMoveDownTitle}
                     >
                       ↓
                     </button>

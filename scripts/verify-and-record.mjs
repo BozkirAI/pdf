@@ -187,6 +187,23 @@ async function main() {
     // Capture Landing Hub (Light)
     await snap(page, 6);
 
+    // Verify TR -> EN language switch live on Landing Hub, then back to TR
+    await page.getByRole("button", { name: /Dili İngilizce yap/i }).click();
+    await page.waitForTimeout(200);
+    const enHeroVisible = await page
+      .getByRole("button", { name: /Open 4-Page Sample Document/i })
+      .isVisible();
+    if (!enHeroVisible) {
+      throw new Error("English switch failed: English sample button not visible");
+    }
+    const htmlLangEn = await page.evaluate(() => document.documentElement.lang);
+    if (htmlLangEn !== "en") {
+      throw new Error(`Expected html[lang='en'], got '${htmlLangEn}'`);
+    }
+    console.log("VERIFIED Bilingual TR/EN switch on Landing Hub (html lang='en')");
+    await page.getByRole("button", { name: /Switch language to Turkish/i }).click();
+    await page.waitForTimeout(150);
+
     // Toggle Theme (Dark mode circular wave)
     await page.getByRole("button", { name: /Koyu temaya geç/i }).click();
     await page.waitForTimeout(550);

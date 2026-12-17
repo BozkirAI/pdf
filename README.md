@@ -6,6 +6,10 @@
   </picture>
 </p>
 
+<p align="center">
+  <strong>Türkçe</strong> · <a href="./README.en.md">English</a>
+</p>
+
 <h3 align="center">KonPLR · Ücretsiz, reklamsız ve %100 tarayıcı içi çevrimdışı PDF iş istasyonu</h3>
 
 <p align="center">
@@ -20,7 +24,7 @@
   <img src="https://img.shields.io/badge/CSP-connect--src_'self'-000000?style=flat-square" alt="CSP connect-src self" />
   <img src="https://img.shields.io/badge/Kabuk_JS-<55_kB_gzip-000000?style=flat-square" alt="Başlangıç Kabuğu 55 kB altı" />
   <img src="https://img.shields.io/badge/PWA-Çevrimdışı_Hazır-000000?style=flat-square" alt="Çevrimdışı PWA" />
-  <img src="https://img.shields.io/badge/Limit-Sınırsız_Dosya-000000?style=flat-square" alt="Sınırsız Dosya" />
+  <img src="https://img.shields.io/badge/Dil-TR_%7C_EN-000000?style=flat-square" alt="Türkçe ve İngilizce" />
   <img src="https://img.shields.io/badge/Lisans-MIT-000000?style=flat-square" alt="MIT Lisansı" />
 </p>
 

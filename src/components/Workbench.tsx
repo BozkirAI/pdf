@@ -1,5 +1,12 @@
 import type { JSX } from "preact";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import type {
   IdCardConfig,
   MetadataConfig,
@@ -16,6 +23,8 @@ import type {
   WorkbenchTool,
   WorkspacePage,
 } from "../types/pdf";
+import type { Locale } from "../lib/i18n";
+import { WORKBENCH_STRINGS } from "../lib/i18nWorkbench";
 import { parsePageRanges } from "../lib/layoutMath";
 import {
   buildIdCardA4Pdf,
@@ -76,46 +85,26 @@ export interface WorkbenchInitData {
 
 interface WorkbenchProps {
   initData: WorkbenchInitData;
+  locale: Locale;
   resolvedTheme: ResolvedTheme;
   lowRam: boolean;
+  onToggleLocale: () => void;
   onToggleTheme: (origin?: { x: number; y: number }) => void;
   onToggleLowRam: () => void;
   onBackHome: () => void;
 }
 
-const TOOL_TABS: Array<{
+const TOOL_ORDER: Array<{
   id: WorkbenchTool;
-  label: string;
-  shortLabel: string;
   icon: (p: { size?: number; class?: string }) => JSX.Element;
 }> = [
-  { id: "organize", label: "Düzenle", shortLabel: "Düzenle", icon: IconLayers },
-  { id: "annotate", label: "İmzala & Yaz", shortLabel: "İmzala", icon: IconPenTool },
-  { id: "redact", label: "Güvenli Sansür", shortLabel: "Sansür", icon: IconShieldAlert },
-  { id: "polish", label: "Filigran & Meta", shortLabel: "Filigran", icon: IconStamp },
-  { id: "print", label: "Baskı & Kimlik", shortLabel: "Baskı", icon: IconPrinter },
-  { id: "convert", label: "Dönüştür", shortLabel: "Dönüştür", icon: IconImage },
+  { id: "organize", icon: IconLayers },
+  { id: "annotate", icon: IconPenTool },
+  { id: "redact", icon: IconShieldAlert },
+  { id: "polish", icon: IconStamp },
+  { id: "print", icon: IconPrinter },
+  { id: "convert", icon: IconImage },
 ];
-
-const DEFAULT_NUMBERING: PageNumberingConfig = {
-  enabled: false,
-  mode: "page-of-total",
-  position: "bottom-center",
-  prefix: "Sayfa",
-  startNumber: 1,
-  batesDigits: 4,
-  fontSize: 10,
-  marginPt: 22,
-};
-
-const DEFAULT_WATERMARK: WatermarkConfig = {
-  enabled: false,
-  text: "ÖRNEKTİR",
-  opacity: 0.16,
-  fontSize: 54,
-  angle: 38,
-  color: "#111111",
-};
 
 const DEFAULT_METADATA: MetadataConfig = {
   scrubAll: true,
@@ -130,17 +119,6 @@ const DEFAULT_NUP: NUpConfig = {
   marginMm: 10,
   gapMm: 6,
   drawBorders: true,
-};
-
-const DEFAULT_IDCARD: IdCardConfig = {
-  frontDataUrl: null,
-  backDataUrl: null,
-  frontName: "",
-  backName: "",
-  layout: "stacked",
-  drawCutMarks: true,
-  labelText: "Resmi Evrak Kimlik Fotokopisi",
-  enhanceContrast: true,
 };
 
 function cloneSnapshot(s: WorkbenchSnapshot): WorkbenchSnapshot {
@@ -158,12 +136,16 @@ function cloneSnapshot(s: WorkbenchSnapshot): WorkbenchSnapshot {
 
 export default function Workbench({
   initData,
+  locale,
   resolvedTheme,
   lowRam,
+  onToggleLocale,
   onToggleTheme,
   onToggleLowRam,
   onBackHome,
 }: WorkbenchProps): JSX.Element {
+  const t = WORKBENCH_STRINGS[locale];
+
   const [tool, setTool] = useState<WorkbenchTool>(initData.initialTool);
   const [printSubMode, setPrintSubMode] = useState<"nup" | "idcard">(
     initData.initialPages.length === 0 && initData.initialTool === "print"
@@ -184,13 +166,57 @@ export default function Workbench({
   );
   const [zoom, setZoom] = useState(0.75);
 
-  const [numbering, setNumbering] = useState<PageNumberingConfig>(DEFAULT_NUMBERING);
-  const [watermark, setWatermark] = useState<WatermarkConfig>(DEFAULT_WATERMARK);
+  const [numbering, setNumbering] = useState<PageNumberingConfig>(() => ({
+    enabled: false,
+    mode: "page-of-total",
+    position: "bottom-center",
+    prefix: WORKBENCH_STRINGS[locale].defaultNumberPrefix,
+    startNumber: 1,
+    batesDigits: 4,
+    fontSize: 10,
+    marginPt: 22,
+  }));
+  const [watermark, setWatermark] = useState<WatermarkConfig>(() => ({
+    enabled: false,
+    text: WORKBENCH_STRINGS[locale].defaultWatermarkText,
+    opacity: 0.16,
+    fontSize: 54,
+    angle: 38,
+    color: "#111111",
+  }));
   const [metadata, setMetadata] = useState<MetadataConfig>(DEFAULT_METADATA);
   const [nupConfig, setNupConfig] = useState<NUpConfig>(DEFAULT_NUP);
-  const [idCardConfig, setIdCardConfig] = useState<IdCardConfig>(DEFAULT_IDCARD);
+  const [idCardConfig, setIdCardConfig] = useState<IdCardConfig>(() => ({
+    frontDataUrl: null,
+    backDataUrl: null,
+    frontName: "",
+    backName: "",
+    layout: "stacked",
+    drawCutMarks: true,
+    labelText: WORKBENCH_STRINGS[locale].defaultIdCardLabel,
+    enhanceContrast: true,
+  }));
 
-  // Annotation & Redaction tool states
+  // Sync untouched default labels when user toggles locale mid-session
+  useEffect(() => {
+    setNumbering((prev) =>
+      prev.prefix === "Sayfa" || prev.prefix === "Page"
+        ? { ...prev, prefix: WORKBENCH_STRINGS[locale].defaultNumberPrefix }
+        : prev
+    );
+    setWatermark((prev) =>
+      prev.text === "ÖRNEKTİR" || prev.text === "SAMPLE"
+        ? { ...prev, text: WORKBENCH_STRINGS[locale].defaultWatermarkText }
+        : prev
+    );
+    setIdCardConfig((prev) =>
+      prev.labelText === "Resmi Evrak Kimlik Fotokopisi" ||
+      prev.labelText === "Official ID Card Photocopy"
+        ? { ...prev, labelText: WORKBENCH_STRINGS[locale].defaultIdCardLabel }
+        : prev
+    );
+  }, [locale]);
+
   const [drawMode, setDrawMode] = useState<DrawToolMode>("text");
   const [drawColor, setDrawColor] = useState("#111827");
   const [drawFontSize, setDrawFontSize] = useState(14);
@@ -198,32 +224,26 @@ export default function Workbench({
   const [laserScanActive, setLaserScanActive] = useState(false);
   const [isBurningRedaction, setIsBurningRedaction] = useState(false);
 
-  // Signatures IndexedDB vault
   const [savedSignatures, setSavedSignatures] = useState<SavedSignatureItem[]>([]);
   const [sigModalOpen, setSigModalOpen] = useState(false);
   const [sigModalTab, setSigModalTab] = useState<"signature" | "stamp">("signature");
 
-  // Text extraction
   const [extractedText, setExtractedText] = useState("");
   const [extractedMarkdown, setExtractedMarkdown] = useState("");
   const [isExtractingText, setIsExtractingText] = useState(false);
 
-  // Export button icon morph state
   const [downloadState, setDownloadState] = useState<"idle" | "working" | "done">("idle");
   const [isBusyAction, setIsBusyAction] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Mobile drawers
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileRightOpen, setMobileRightOpen] = useState(false);
 
-  // Undo / Redo stacks
   const [past, setPast] = useState<WorkbenchSnapshot[]>([]);
   const [future, setFuture] = useState<WorkbenchSnapshot[]>([]);
 
   const addFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sliding active tab pill refs & transform state
   const tabBarRef = useRef<HTMLDivElement>(null);
   const tabBtnRefs = useRef<Map<WorkbenchTool, HTMLButtonElement>>(new Map());
   const [pillGeom, setPillGeom] = useState<{ x: number; w: number }>({ x: 0, w: 0 });
@@ -234,15 +254,14 @@ export default function Workbench({
 
   useEffect(() => {
     if (!statusMessage) return;
-    const t = setTimeout(() => setStatusMessage(null), 4200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setStatusMessage(null), 4200);
+    return () => clearTimeout(timer);
   }, [statusMessage]);
 
   useEffect(() => {
     listSavedSignatures().then(setSavedSignatures).catch(() => {});
   }, []);
 
-  // Measure sliding tab pill cleanly
   const measureTabPill = useCallback(() => {
     const bar = tabBarRef.current;
     const btn = tabBtnRefs.current.get(tool);
@@ -257,7 +276,7 @@ export default function Workbench({
 
   useLayoutEffect(() => {
     measureTabPill();
-  }, [measureTabPill]);
+  }, [measureTabPill, locale]);
 
   useEffect(() => {
     window.addEventListener("resize", measureTabPill);
@@ -278,7 +297,6 @@ export default function Workbench({
     return sum;
   }, [sources]);
 
-  // History helper
   const pushHistory = useCallback(() => {
     const snap = cloneSnapshot({ pages, numbering, watermark, metadata });
     setPast((prev) => [...prev.slice(-29), snap]);
@@ -295,11 +313,14 @@ export default function Workbench({
     setNumbering(previous.numbering);
     setWatermark(previous.watermark);
     setMetadata(previous.metadata);
-    if (previous.pages.length > 0 && !previous.pages.some((p) => p.id === activePageId)) {
+    if (
+      previous.pages.length > 0 &&
+      !previous.pages.some((p) => p.id === activePageId)
+    ) {
       setActivePageId(previous.pages[0].id);
     }
-    announce("Son işlem geri alındı.");
-  }, [past, pages, numbering, watermark, metadata, activePageId, announce]);
+    announce(t.toastUndo);
+  }, [past, pages, numbering, watermark, metadata, activePageId, announce, t.toastUndo]);
 
   const handleRedo = useCallback(() => {
     if (future.length === 0) return;
@@ -311,10 +332,9 @@ export default function Workbench({
     setNumbering(next.numbering);
     setWatermark(next.watermark);
     setMetadata(next.metadata);
-    announce("İşlem yinelendi.");
-  }, [future, pages, numbering, watermark, metadata, announce]);
+    announce(t.toastRedo);
+  }, [future, pages, numbering, watermark, metadata, announce, t.toastRedo]);
 
-  // Global keyboard shortcuts (Ctrl+Z / Ctrl+Y)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -336,7 +356,6 @@ export default function Workbench({
     return () => window.removeEventListener("keydown", onKey);
   }, [handleUndo, handleRedo]);
 
-  // Append more PDF or image files into current workspace
   const appendFiles = useCallback(
     async (files: File[]) => {
       if (files.length === 0) return;
@@ -346,13 +365,18 @@ export default function Workbench({
         const addedPages: WorkspacePage[] = [];
 
         for (const file of files) {
-          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          if (
+            file.type === "application/pdf" ||
+            file.name.toLowerCase().endsWith(".pdf")
+          ) {
             const buf = new Uint8Array(await file.arrayBuffer());
             const loaded = await loadPdfSource(buf, file.name);
             newSources.set(loaded.source.id, loaded.source);
             addedPages.push(...loaded.pages);
           } else if (file.type.startsWith("image/")) {
-            const processed = await processImageFile(file, { enhanceContrast: false });
+            const processed = await processImageFile(file, {
+              enhanceContrast: false,
+            });
             const pdfBytes = await buildImagesToA4Pdf([processed], 10);
             const loaded = await loadPdfSource(pdfBytes, file.name);
             newSources.set(loaded.source.id, loaded.source);
@@ -365,19 +389,20 @@ export default function Workbench({
           setSources(newSources);
           setPages((prev) => [...prev, ...addedPages]);
           if (!activePageId) setActivePageId(addedPages[0].id);
-          if (docName === "Yeni Çalışma") setDocName(files[0].name);
-          announce(`${addedPages.length} yeni sayfa çalışma masasına eklendi.`);
+          if (docName === "Yeni Çalışma" || docName === "New Workspace") {
+            setDocName(files[0].name);
+          }
+          announce(t.toastAddedPages(addedPages.length));
         }
       } catch (err) {
-        announce(err instanceof Error ? err.message : "Dosya eklenirken hata oluştu.");
+        announce(err instanceof Error ? err.message : t.toastAddError);
       } finally {
         setIsBusyAction(false);
       }
     },
-    [sources, pushHistory, activePageId, docName, announce]
+    [sources, pushHistory, activePageId, docName, announce, t]
   );
 
-  // Page operations
   const handleRotatePage = (id: string, delta: 90 | 180 | 270 = 90) => {
     pushHistory();
     setPages((prev) =>
@@ -413,6 +438,7 @@ export default function Workbench({
   const handleInsertBlank = (style: "plain" | "lined" | "grid" = "lined") => {
     pushHistory();
     const blank = createBlankWorkspacePage(style);
+    if (locale === "en") blank.sourceName = "Blank Note Page";
     setPages((prev) => {
       const idx = activePageIndex >= 0 ? activePageIndex + 1 : prev.length;
       const next = [...prev];
@@ -420,10 +446,9 @@ export default function Workbench({
       return next;
     });
     setActivePageId(blank.id);
-    announce("Yeni boş A4 not sayfası eklendi.");
+    announce(t.toastBlankAdded);
   };
 
-  // Annotations
   const handleAddAnnotation = (ann: PageAnnotation) => {
     if (!activePage) return;
     pushHistory();
@@ -436,7 +461,10 @@ export default function Workbench({
     );
   };
 
-  const handleUpdateAnnotation = (annId: string, patch: Partial<PageAnnotation>) => {
+  const handleUpdateAnnotation = (
+    annId: string,
+    patch: Partial<PageAnnotation>
+  ) => {
     if (!activePage) return;
     setPages((prev) =>
       prev.map((p) =>
@@ -479,15 +507,18 @@ export default function Workbench({
       opacity: 1,
     });
     setDrawMode("select");
-    announce(`${item.name} sayfaya yerleştirildi; sürükleyip konumlandırabilirsin.`);
+    announce(t.toastSigInserted(item.name));
   };
 
   const handleSaveAndInsertSig = async (item: SavedSignatureItem) => {
     try {
       await saveSignatureItem(item);
-      setSavedSignatures((prev) => [item, ...prev.filter((i) => i.id !== item.id)]);
+      setSavedSignatures((prev) => [
+        item,
+        ...prev.filter((i) => i.id !== item.id),
+      ]);
     } catch {
-      // IndexedDB unavailable, still insert
+      // IndexedDB unavailable
     }
     insertSignatureOrStamp(item);
   };
@@ -501,7 +532,6 @@ export default function Workbench({
     setSavedSignatures((prev) => prev.filter((i) => i.id !== id));
   };
 
-  // True Redaction boxes & Permanent Pixel Burn
   const handleAddRedaction = (box: RedactionBox) => {
     if (!activePage) return;
     pushHistory();
@@ -534,7 +564,6 @@ export default function Workbench({
     setLaserScanActive(true);
 
     try {
-      // Let scanner laser sweep visibly across the redacted boxes
       await new Promise((r) => setTimeout(r, lowRam ? 50 : 720));
 
       const { PDFDocument } = await import("pdf-lib");
@@ -547,26 +576,30 @@ export default function Workbench({
           continue;
         }
         const src = p.sourceId ? nextSources.get(p.sourceId) : undefined;
-        const pngBytes = await rasterizeRedactedPageToPng(src, p, trueRedactionDpi);
+        const pngBytes = await rasterizeRedactedPageToPng(
+          src,
+          p,
+          trueRedactionDpi
+        );
 
-        // Rebuild a single-page PDF containing ONLY the flattened burned PNG (zero text tree!)
         const rot90 = p.rotation === 90 || p.rotation === 270;
         const w = rot90 ? p.heightPt : p.widthPt;
         const h = rot90 ? p.widthPt : p.heightPt;
-        const flatDoc = await PDFDocument.create();
+        const flatDoc = await PDFDocument.create({ updateMetadata: false });
         const emb = await flatDoc.embedPng(pngBytes);
         const flatPage = flatDoc.addPage([w, h]);
         flatPage.drawImage(emb, { x: 0, y: 0, width: w, height: h });
         const flatBytes = await flatDoc.save();
 
-        const loaded = await loadPdfSource(flatBytes, `${p.sourceName} (Sansürlü)`);
+        const tag = locale === "en" ? "(Redacted)" : "(Sansürlü)";
+        const loaded = await loadPdfSource(flatBytes, `${p.sourceName} ${tag}`);
         nextSources.set(loaded.source.id, loaded.source);
         nextPages.push({
           ...loaded.pages[0],
-          id: p.id, // keep stable id so canvas updates cleanly
+          id: p.id,
           selected: p.selected,
           annotations: p.annotations,
-          redactions: [], // permanently burned into pixels!
+          redactions: [],
           trueRedacted: true,
         });
       }
@@ -574,18 +607,15 @@ export default function Workbench({
       pushHistory();
       setSources(nextSources);
       setPages(nextPages);
-      announce(
-        `${affected.length} sayfadaki sansürler ${trueRedactionDpi} DPI piksellere kalıcı yakıldı; metin ağacı tamamen kazındı.`
-      );
+      announce(t.toastRedactionBurned(affected.length, trueRedactionDpi));
     } catch (err) {
-      announce(err instanceof Error ? err.message : "Piksel sansürü başarısız oldu.");
+      announce(err instanceof Error ? err.message : t.toastRedactionError);
     } finally {
       setLaserScanActive(false);
       setIsBurningRedaction(false);
     }
   };
 
-  // Export helpers
   const buildCurrentPdfBytes = useCallback(async () => {
     return buildWorkspacePdf(sources, pages, numbering, watermark, metadata, {
       trueRedactionDpi,
@@ -601,14 +631,15 @@ export default function Workbench({
     setDownloadState("working");
     try {
       const bytes = await buildCurrentPdfBytes();
-      const base = docName.replace(/\.pdf$/i, "") || "konplr-belge";
-      triggerLocalDownload(bytes, `${base}-duzenlenmis.pdf`, "application/pdf");
+      const base = docName.replace(/\.pdf$/i, "") || "konplr-document";
+      const suffix = locale === "en" ? "edited" : "duzenlenmis";
+      triggerLocalDownload(bytes, `${base}-${suffix}.pdf`, "application/pdf");
       setDownloadState("done");
-      announce("PDF yerelde oluşturuldu ve indirildi (0 B sunucu trafiği).");
+      announce(t.toastDownloaded);
       setTimeout(() => setDownloadState("idle"), 2000);
     } catch (err) {
       setDownloadState("idle");
-      announce(err instanceof Error ? err.message : "PDF dışa aktarılamadı.");
+      announce(err instanceof Error ? err.message : t.toastDownloadError);
     }
   };
 
@@ -634,8 +665,12 @@ export default function Workbench({
           },
         }
       );
-      triggerLocalDownload(bytes, `ayrilan-${indices.length}-sayfa.pdf`, "application/pdf");
-      announce(`${indices.length} seçili sayfa ayrı PDF olarak indirildi.`);
+      const fname =
+        locale === "en"
+          ? `extracted-${indices.length}-pages.pdf`
+          : `ayrilan-${indices.length}-sayfa.pdf`;
+      triggerLocalDownload(bytes, fname, "application/pdf");
+      announce(t.toastSplitSelected(indices.length));
     } finally {
       setIsBusyAction(false);
     }
@@ -646,15 +681,16 @@ export default function Workbench({
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean);
+    const partWord = locale === "en" ? "part" : "bolum";
     const groups = parts
       .map((expr, idx) => ({
-        name: `bolum-${idx + 1}-(${expr.replace(/[^0-9,-]/g, "")}).pdf`,
+        name: `${partWord}-${idx + 1}-(${expr.replace(/[^0-9,-]/g, "")}).pdf`,
         indices: parsePageRanges(expr, pages.length),
       }))
       .filter((g) => g.indices.length > 0);
 
     if (groups.length === 0) {
-      announce("Geçerli bir sayfa aralığı gir (örneğin 1-2; 3-4).");
+      announce(t.toastInvalidRange);
       return;
     }
 
@@ -669,12 +705,20 @@ export default function Workbench({
         metadata
       );
       if (splitFiles.length === 1) {
-        triggerLocalDownload(splitFiles[0].bytes, splitFiles[0].name, "application/pdf");
+        triggerLocalDownload(
+          splitFiles[0].bytes,
+          splitFiles[0].name,
+          "application/pdf"
+        );
       } else {
         const zipBytes = await bundlePdfsAsZip(splitFiles);
-        triggerLocalDownload(zipBytes, "bolunmus-pdfler.zip", "application/zip");
+        triggerLocalDownload(
+          zipBytes,
+          locale === "en" ? "split-pdfs.zip" : "bolunmus-pdfler.zip",
+          "application/zip"
+        );
       }
-      announce(`${splitFiles.length} bölüm başarıyla oluşturuldu.`);
+      announce(t.toastSplitParts(splitFiles.length));
     } finally {
       setIsBusyAction(false);
     }
@@ -684,8 +728,9 @@ export default function Workbench({
     if (pages.length === 0) return;
     setIsBusyAction(true);
     try {
+      const pfx = locale === "en" ? "page" : "sayfa";
       const groups = pages.map((_, idx) => ({
-        name: `sayfa-${String(idx + 1).padStart(3, "0")}.pdf`,
+        name: `${pfx}-${String(idx + 1).padStart(3, "0")}.pdf`,
         indices: [idx],
       }));
       const splitFiles = await splitWorkspacePages(
@@ -697,8 +742,12 @@ export default function Workbench({
         metadata
       );
       const zipBytes = await bundlePdfsAsZip(splitFiles);
-      triggerLocalDownload(zipBytes, "tek-sayfalar.zip", "application/zip");
-      announce(`${splitFiles.length} sayfa ayrı PDF olarak ZIP içine paketlendi.`);
+      triggerLocalDownload(
+        zipBytes,
+        locale === "en" ? "single-pages.zip" : "tek-sayfalar.zip",
+        "application/zip"
+      );
+      announce(t.toastSplitAll(splitFiles.length));
     } finally {
       setIsBusyAction(false);
     }
@@ -715,7 +764,7 @@ export default function Workbench({
         `konplr-${nupConfig.pagesPerSheet}up-a4.pdf`,
         "application/pdf"
       );
-      announce(`${nupConfig.pagesPerSheet}-Up fotokopi tasarruf A4 PDF indirildi.`);
+      announce(t.toastNUpDone(nupConfig.pagesPerSheet));
     } finally {
       setIsBusyAction(false);
     }
@@ -732,7 +781,7 @@ export default function Workbench({
           : { ...prev, backDataUrl: processed.dataUrl, backName: file.name }
       );
     } catch (err) {
-      announce(err instanceof Error ? err.message : "Kart görseli yüklenemedi.");
+      announce(err instanceof Error ? err.message : t.toastCardImgError);
     }
   };
 
@@ -740,10 +789,16 @@ export default function Workbench({
     setIsBusyAction(true);
     try {
       const bytes = await buildIdCardA4Pdf(idCardConfig);
-      triggerLocalDownload(bytes, "kimlik-karti-a4-gercek-boyut.pdf", "application/pdf");
-      announce("Gerçek ISO boyutlu Kimlik Kartı A4 PDF indirildi.");
+      triggerLocalDownload(
+        bytes,
+        locale === "en"
+          ? "id-card-a4-real-size.pdf"
+          : "kimlik-karti-a4-gercek-boyut.pdf",
+        "application/pdf"
+      );
+      announce(t.toastCardDone);
     } catch (err) {
-      announce(err instanceof Error ? err.message : "Kimlik PDF oluşturulamadı.");
+      announce(err instanceof Error ? err.message : t.toastCardError);
     } finally {
       setIsBusyAction(false);
     }
@@ -762,15 +817,26 @@ export default function Workbench({
       }
       const pdfBytes = await buildImagesToA4Pdf(processedList, 12);
       if (appendToWorkspace) {
-        const loaded = await loadPdfSource(pdfBytes, `Fotograflar-${files.length}-sayfa.pdf`);
+        const loaded = await loadPdfSource(
+          pdfBytes,
+          locale === "en"
+            ? `Photos-${files.length}-pages.pdf`
+            : `Fotograflar-${files.length}-sayfa.pdf`
+        );
         pushHistory();
-        setSources((prev) => new Map(prev).set(loaded.source.id, loaded.source));
+        setSources((prev) =>
+          new Map(prev).set(loaded.source.id, loaded.source)
+        );
         setPages((prev) => [...prev, ...loaded.pages]);
         if (!activePageId) setActivePageId(loaded.pages[0]?.id ?? null);
-        announce(`${files.length} fotoğraf A4 PDF olarak masaya eklendi.`);
+        announce(t.toastPhotosAppended(files.length));
       } else {
-        triggerLocalDownload(pdfBytes, "defter-fotograflari-a4.pdf", "application/pdf");
-        announce(`${files.length} fotoğraftan A4 PDF oluşturuldu ve indirildi.`);
+        triggerLocalDownload(
+          pdfBytes,
+          locale === "en" ? "photos-a4.pdf" : "defter-fotograflari-a4.pdf",
+          "application/pdf"
+        );
+        announce(t.toastPhotosDone(files.length));
       }
     } finally {
       setIsBusyAction(false);
@@ -784,10 +850,10 @@ export default function Workbench({
       const zipBytes = await exportPagesAsImageZip(sources, pages, format, dpi);
       triggerLocalDownload(
         zipBytes,
-        `sayfalar-${dpi}dpi-${format}.zip`,
+        `${locale === "en" ? "pages" : "sayfalar"}-${dpi}dpi-${format}.zip`,
         "application/zip"
       );
-      announce(`${pages.length} sayfa ${dpi} DPI ${format.toUpperCase()} ZIP olarak indirildi.`);
+      announce(t.toastZipDone(pages.length, dpi, format.toUpperCase()));
     } finally {
       setIsBusyAction(false);
     }
@@ -797,10 +863,13 @@ export default function Workbench({
     if (pages.length === 0) return;
     setIsExtractingText(true);
     try {
-      const { plainText, markdown } = await extractWorkspaceText(sources, pages);
+      const { plainText, markdown } = await extractWorkspaceText(
+        sources,
+        pages
+      );
       setExtractedText(plainText);
       setExtractedMarkdown(markdown);
-      announce("Tüm sayfalardan metin çıkarıldı.");
+      announce(t.toastTextDone);
     } finally {
       setIsExtractingText(false);
     }
@@ -827,14 +896,13 @@ export default function Workbench({
         class="glass-header z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
         style={{ borderColor: "var(--border-hairline)" }}
       >
-        {/* Left: Back + Open Doc Info */}
         <div class="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onBackHome}
-            aria-label="Ana araç merkezine dön"
+            aria-label={t.backHomeAria}
             class="pressable btn-subtle flex h-8 w-8 shrink-0 items-center justify-center"
-            title="Ana ekran"
+            title={t.backHomeTitle}
           >
             <IconArrowLeft size={15} />
           </button>
@@ -842,18 +910,25 @@ export default function Workbench({
           <button
             type="button"
             onClick={() => setMobileLeftOpen((v) => !v)}
-            aria-label="Sayfa şeridini aç/kapat"
+            aria-label={t.toggleLeftAria}
             class="pressable btn-subtle flex h-8 w-8 shrink-0 items-center justify-center md:hidden"
           >
             <IconPanelLeft size={15} />
           </button>
 
           <div class="min-w-0">
-            <div class="truncate text-xs font-bold sm:max-w-[190px] sm:text-sm" title={docName}>
+            <div
+              class="truncate text-xs font-bold sm:max-w-[190px] sm:text-sm"
+              title={docName}
+            >
               {docName}
             </div>
-            <div class="font-mono-code text-[10px] tabular-nums" style={{ color: "var(--ink-muted)" }}>
-              {pages.length} sayfa · {formatBytes(totalBytes)} · %100 Yerel
+            <div
+              class="font-mono-code text-[10px] tabular-nums"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              {pages.length} {t.pageCountSuffix} · {formatBytes(totalBytes)} ·{" "}
+              {t.localTag}
             </div>
           </div>
         </div>
@@ -862,7 +937,7 @@ export default function Workbench({
         <div
           ref={tabBarRef}
           role="tablist"
-          aria-label="PDF çalışma araçları"
+          aria-label={t.tablistAria}
           class="relative order-3 flex w-full items-center gap-0.5 overflow-x-auto rounded-lg border p-1 thin-scroll xl:order-2 xl:w-auto"
           style={{
             borderColor: "var(--border-hairline)",
@@ -879,40 +954,41 @@ export default function Workbench({
               }}
             />
           )}
-          {TOOL_TABS.map((t) => {
-            const active = tool === t.id;
-            const Icon = t.icon;
+          {TOOL_ORDER.map((item) => {
+            const active = tool === item.id;
+            const Icon = item.icon;
+            const tabText = t.tabs[item.id];
             return (
               <button
-                key={t.id}
+                key={item.id}
                 ref={(el) => {
-                  if (el) tabBtnRefs.current.set(t.id, el);
+                  if (el) tabBtnRefs.current.set(item.id, el);
                 }}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTool(t.id)}
+                onClick={() => setTool(item.id)}
                 class="relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors"
                 style={{
                   color: active ? "var(--inv-ink)" : "var(--ink-secondary)",
                 }}
               >
                 <Icon size={14} />
-                <span class="hidden sm:inline">{t.label}</span>
-                <span class="sm:hidden">{t.shortLabel}</span>
+                <span class="hidden sm:inline">{tabText.label}</span>
+                <span class="sm:hidden">{tabText.shortLabel}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Right: Undo/Redo, Low-RAM, Theme, One-Click Download */}
+        {/* Right: Undo/Redo, TR/EN, Low-RAM, Theme, One-Click Download */}
         <div class="order-2 flex items-center gap-1.5 xl:order-3">
           <button
             type="button"
             disabled={past.length === 0}
             onClick={handleUndo}
-            aria-label="Geri al (Ctrl+Z)"
-            title="Geri al (Ctrl+Z)"
+            aria-label={t.undoAria}
+            title={t.undoAria}
             class="pressable btn-subtle flex h-8 w-8 items-center justify-center"
           >
             <IconUndo size={14} />
@@ -921,8 +997,8 @@ export default function Workbench({
             type="button"
             disabled={future.length === 0}
             onClick={handleRedo}
-            aria-label="Yinele (Ctrl+Y)"
-            title="Yinele (Ctrl+Y)"
+            aria-label={t.redoAria}
+            title={t.redoAria}
             class="pressable btn-subtle flex h-8 w-8 items-center justify-center"
           >
             <IconRedo size={14} />
@@ -930,10 +1006,19 @@ export default function Workbench({
 
           <button
             type="button"
+            onClick={onToggleLocale}
+            aria-label={locale === "tr" ? "Switch language to English" : "Dili Türkçe yap"}
+            class="pressable btn-subtle font-mono-code inline-flex h-8 items-center px-2 text-[11px] font-bold"
+          >
+            {locale === "tr" ? "EN" : "TR"}
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleLowRam}
             aria-pressed={lowRam}
-            aria-label="Düşük RAM / Animasyonsuz mod"
-            title={lowRam ? "Düşük RAM modu açık" : "Animasyonsuz / Düşük RAM modu"}
+            aria-label={t.lowRamAria}
+            title={lowRam ? t.lowRamOnTitle : t.lowRamOffTitle}
             class={`pressable hidden h-8 w-8 items-center justify-center sm:flex ${
               lowRam ? "btn-ink" : "btn-subtle"
             }`}
@@ -944,22 +1029,27 @@ export default function Workbench({
           <button
             type="button"
             onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
-            aria-label={resolvedTheme === "dark" ? "Aydınlık tema" : "Koyu tema"}
+            aria-label={
+              resolvedTheme === "dark" ? t.themeLightAria : t.themeDarkAria
+            }
             class="pressable btn-subtle flex h-8 w-8 items-center justify-center"
           >
-            {resolvedTheme === "dark" ? <IconSun size={14} /> : <IconMoon size={14} />}
+            {resolvedTheme === "dark" ? (
+              <IconSun size={14} />
+            ) : (
+              <IconMoon size={14} />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setMobileRightOpen((v) => !v)}
-            aria-label="Araç ayarlarını aç/kapat"
+            aria-label={t.toggleRightAria}
             class="pressable btn-subtle flex h-8 w-8 items-center justify-center md:hidden"
           >
             <IconSliders size={14} />
           </button>
 
-          {/* One-Click Download Button with Icon Morph */}
           <button
             type="button"
             disabled={pages.length === 0 || downloadState === "working"}
@@ -967,28 +1057,36 @@ export default function Workbench({
             class="pressable btn-ink inline-flex h-8 items-center gap-1.5 px-3 text-xs font-bold"
           >
             <span class="icon-morph" aria-hidden="true">
-              <span class="icon-morph-layer" data-active={String(downloadState === "idle")}>
+              <span
+                class="icon-morph-layer"
+                data-active={String(downloadState === "idle")}
+              >
                 <IconDownload size={14} />
               </span>
-              <span class="icon-morph-layer" data-active={String(downloadState === "working")}>
+              <span
+                class="icon-morph-layer"
+                data-active={String(downloadState === "working")}
+              >
                 <IconLoader size={14} />
               </span>
-              <span class="icon-morph-layer" data-active={String(downloadState === "done")}>
+              <span
+                class="icon-morph-layer"
+                data-active={String(downloadState === "done")}
+              >
                 <IconCheck size={14} />
               </span>
             </span>
             <span class="hidden sm:inline">
               {downloadState === "done"
-                ? "İndirildi"
+                ? t.downloadDone
                 : downloadState === "working"
-                  ? "Hazırlanıyor..."
-                  : "Tek Tıkla İndir"}
+                  ? t.downloadWorking
+                  : t.downloadIdle}
             </span>
           </button>
         </div>
       </header>
 
-      {/* Live Status Toast / ARIA Live Region */}
       <div aria-live="polite" class="sr-only">
         {statusMessage ?? ""}
       </div>
@@ -1007,7 +1105,6 @@ export default function Workbench({
 
       {/* WORKBENCH 3-PANE LAYOUT */}
       <div class="relative grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[192px_minmax(0,1fr)_268px] lg:grid-cols-[236px_minmax(0,1fr)_320px]">
-        {/* Left: Thumbnails Strip (Desktop/Tablet static, Mobile slide drawer) */}
         <div
           class={`${
             mobileLeftOpen
@@ -1016,11 +1113,17 @@ export default function Workbench({
           } min-h-0 md:static md:block md:w-auto md:shadow-none`}
         >
           {mobileLeftOpen && (
-            <div class="flex justify-end border-b p-2 md:hidden" style={{ backgroundColor: "var(--surface-page)", borderColor: "var(--border-hairline)" }}>
+            <div
+              class="flex justify-end border-b p-2 md:hidden"
+              style={{
+                backgroundColor: "var(--surface-page)",
+                borderColor: "var(--border-hairline)",
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setMobileLeftOpen(false)}
-                aria-label="Sayfa şeridini kapat"
+                aria-label={t.closeLeftAria}
                 class="btn-subtle flex h-7 w-7 items-center justify-center"
               >
                 <IconX size={14} />
@@ -1028,6 +1131,7 @@ export default function Workbench({
             </div>
           )}
           <ThumbnailRail
+            locale={locale}
             pages={pages}
             sources={sources}
             activePageId={activePage?.id ?? null}
@@ -1038,7 +1142,9 @@ export default function Workbench({
             }}
             onToggleCheck={(id) =>
               setPages((prev) =>
-                prev.map((p) => (p.id === id ? { ...p, selected: !p.selected } : p))
+                prev.map((p) =>
+                  p.id === id ? { ...p, selected: !p.selected } : p
+                )
               )
             }
             onRotatePage={handleRotatePage}
@@ -1049,9 +1155,9 @@ export default function Workbench({
           />
         </div>
 
-        {/* Center: Zoomable Live PDF Page Canvas */}
         <main class="min-h-0 min-w-0">
           <PageCanvasStage
+            locale={locale}
             tool={tool}
             printSubMode={printSubMode}
             pages={pages}
@@ -1082,7 +1188,6 @@ export default function Workbench({
           />
         </main>
 
-        {/* Right: Precision Inspector Panel */}
         <div
           class={`${
             mobileRightOpen
@@ -1091,12 +1196,18 @@ export default function Workbench({
           } min-h-0 md:static md:block md:w-auto md:shadow-none`}
         >
           {mobileRightOpen && (
-            <div class="flex justify-between border-b px-3 py-2 md:hidden" style={{ backgroundColor: "var(--surface-page)", borderColor: "var(--border-hairline)" }}>
-              <span class="text-xs font-bold">Araç Ayarları</span>
+            <div
+              class="flex justify-between border-b px-3 py-2 md:hidden"
+              style={{
+                backgroundColor: "var(--surface-page)",
+                borderColor: "var(--border-hairline)",
+              }}
+            >
+              <span class="text-xs font-bold">{t.inspectorTitle}</span>
               <button
                 type="button"
                 onClick={() => setMobileRightOpen(false)}
-                aria-label="Ayarlar panelini kapat"
+                aria-label={t.closeRightAria}
                 class="btn-subtle flex h-7 w-7 items-center justify-center"
               >
                 <IconX size={14} />
@@ -1104,6 +1215,7 @@ export default function Workbench({
             </div>
           )}
           <InspectorPanel
+            locale={locale}
             tool={tool}
             pages={pages}
             activePage={activePage}
@@ -1113,7 +1225,7 @@ export default function Workbench({
               setPages((prev) =>
                 prev.map((p, idx) => ({ ...p, selected: indices.has(idx) }))
               );
-              announce(`${indices.size} sayfa seçildi.`);
+              announce(t.toastRangeSelected(indices.size));
             }}
             onSelectPreset={(kind) => {
               setPages((prev) =>
@@ -1136,7 +1248,10 @@ export default function Workbench({
               setPages((prev) =>
                 prev.map((p) =>
                   (hasSel ? p.selected : p.id === activePage?.id)
-                    ? { ...p, rotation: (((p.rotation + deg) % 360) as RotationDegrees) }
+                    ? {
+                        ...p,
+                        rotation: (((p.rotation + deg) % 360) as RotationDegrees),
+                      }
                     : p
                 )
               );
@@ -1150,7 +1265,7 @@ export default function Workbench({
                 }
                 return next;
               });
-              announce("Seçili sayfalar kaldırıldı.");
+              announce(t.toastPagesRemoved);
             }}
             onInsertBlankPage={handleInsertBlank}
             onSplitSelected={handleSplitSelected}
@@ -1172,7 +1287,9 @@ export default function Workbench({
               if (!activePage) return;
               pushHistory();
               setPages((prev) =>
-                prev.map((p) => (p.id === activePage.id ? { ...p, annotations: [] } : p))
+                prev.map((p) =>
+                  p.id === activePage.id ? { ...p, annotations: [] } : p
+                )
               );
             }}
             trueRedactionDpi={trueRedactionDpi}
@@ -1183,7 +1300,9 @@ export default function Workbench({
               if (!activePage) return;
               pushHistory();
               setPages((prev) =>
-                prev.map((p) => (p.id === activePage.id ? { ...p, redactions: [] } : p))
+                prev.map((p) =>
+                  p.id === activePage.id ? { ...p, redactions: [] } : p
+                )
               );
             }}
             numbering={numbering}
@@ -1206,9 +1325,13 @@ export default function Workbench({
             idCardConfig={idCardConfig}
             isBusyAction={isBusyAction}
             onSetPrintSubMode={setPrintSubMode}
-            onChangeNUp={(patch) => setNupConfig((prev) => ({ ...prev, ...patch }))}
+            onChangeNUp={(patch) =>
+              setNupConfig((prev) => ({ ...prev, ...patch }))
+            }
             onExportNUp={handleExportNUp}
-            onChangeIdCard={(patch) => setIdCardConfig((prev) => ({ ...prev, ...patch }))}
+            onChangeIdCard={(patch) =>
+              setIdCardConfig((prev) => ({ ...prev, ...patch }))
+            }
             onPickIdCardImage={handlePickIdCardImage}
             onExportIdCard={handleExportIdCard}
             extractedText={extractedText}
@@ -1219,15 +1342,22 @@ export default function Workbench({
             onExtractText={handleExtractText}
             onDownloadText={(fmt) => {
               const content = fmt === "md" ? extractedMarkdown : extractedText;
-              const mime = fmt === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
-              triggerLocalDownload(content, `cikarilan-metin.${fmt}`, mime);
+              const mime =
+                fmt === "md"
+                  ? "text/markdown;charset=utf-8"
+                  : "text/plain;charset=utf-8";
+              triggerLocalDownload(
+                content,
+                `${locale === "en" ? "extracted-text" : "cikarilan-metin"}.${fmt}`,
+                mime
+              );
             }}
           />
         </div>
       </div>
 
-      {/* Signature & Corporate Stamp Modal */}
       <SignaturePadModal
+        locale={locale}
         isOpen={sigModalOpen}
         initialTab={sigModalTab}
         savedItems={savedSignatures}

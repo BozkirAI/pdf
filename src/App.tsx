@@ -2,12 +2,16 @@ import type { JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { WorkbenchTool } from "./types/pdf";
 import type { WorkbenchInitData } from "./components/Workbench";
+import { LANDING_STRINGS, useLocale } from "./lib/i18n";
 import { useTheme } from "./lib/theme";
 import { LandingHub } from "./components/LandingHub";
 
 type WorkbenchComponent = typeof import("./components/Workbench").default;
 
 export function App(): JSX.Element {
+  const { locale, toggleLocale } = useLocale();
+  const t = LANDING_STRINGS[locale];
+
   const {
     themePreset,
     resolvedTheme,
@@ -61,7 +65,6 @@ export function App(): JSX.Element {
       setIsLoading(true);
       setErrorBanner(null);
       try {
-        // Dynamically import Workbench + PDF engine ONLY when files are opened!
         const [_, engine, imgTools] = await Promise.all([
           loadWorkbenchModule(),
           import("./lib/pdfEngine"),
@@ -92,7 +95,7 @@ export function App(): JSX.Element {
         }
 
         if (pages.length === 0) {
-          setErrorBanner("Desteklenen bir PDF veya görsel (PNG, JPG, WebP) seçmelisin.");
+          setErrorBanner(t.errUnsupportedFile);
           return;
         }
 
@@ -106,14 +109,14 @@ export function App(): JSX.Element {
       } catch (err) {
         setErrorBanner(
           err instanceof Error
-            ? `Dosya açılamadı: ${err.message}`
-            : "Dosya işlenirken beklenmeyen bir hata oluştu."
+            ? `${t.errOpenFilePrefix} ${err.message}`
+            : t.errUnexpected
         );
       } finally {
         setIsLoading(false);
       }
     },
-    [loadWorkbenchModule]
+    [loadWorkbenchModule, t]
   );
 
   const handleOpenSample = useCallback(
@@ -127,29 +130,26 @@ export function App(): JSX.Element {
           import("./lib/pdfEngine"),
         ]);
 
-        const sampleBytes = await sampleMod.generateTurkishSamplePdf();
-        const loaded = await engine.loadPdfSource(
-          sampleBytes,
-          "KonPLR-Ornek-Ders-ve-Sozlesme.pdf"
-        );
+        const sampleBytes = await sampleMod.generateTurkishSamplePdf(locale);
+        const loaded = await engine.loadPdfSource(sampleBytes, t.sampleFileName);
 
         setWorkbenchInit({
           initialTool,
           initialSources: [loaded.source],
           initialPages: loaded.pages,
-          documentName: "KonPLR-Ornek-Ders-ve-Sozlesme.pdf",
+          documentName: t.sampleFileName,
         });
       } catch (err) {
         setErrorBanner(
           err instanceof Error
-            ? `Örnek belge oluşturulamadı: ${err.message}`
-            : "Örnek belge hazırlanırken hata oluştu."
+            ? `${t.errSamplePrefix} ${err.message}`
+            : t.errSampleUnexpected
         );
       } finally {
         setIsLoading(false);
       }
     },
-    [loadWorkbenchModule]
+    [loadWorkbenchModule, locale, t]
   );
 
   const handleOpenToolDirectly = useCallback(
@@ -162,22 +162,23 @@ export function App(): JSX.Element {
           initialTool: tool,
           initialSources: [],
           initialPages: [],
-          documentName:
-            tool === "print" ? "Kimlik Kartı & Baskı A4" : "Yeni Çalışma",
+          documentName: tool === "print" ? t.docNamePrint : t.docNameNew,
         });
       } finally {
         setIsLoading(false);
       }
     },
-    [loadWorkbenchModule]
+    [loadWorkbenchModule, t]
   );
 
   if (WorkbenchView && workbenchInit) {
     return (
       <WorkbenchView
         initData={workbenchInit}
+        locale={locale}
         resolvedTheme={resolvedTheme}
         lowRam={lowRam}
+        onToggleLocale={toggleLocale}
         onToggleTheme={toggleTheme}
         onToggleLowRam={toggleLowRam}
         onBackHome={() => setWorkbenchInit(null)}
@@ -201,11 +202,13 @@ export function App(): JSX.Element {
         </div>
       )}
       <LandingHub
+        locale={locale}
         themePreset={themePreset}
         resolvedTheme={resolvedTheme}
         lowRam={lowRam}
         isOnline={isOnline}
         isLoadingSample={isLoading}
+        onToggleLocale={toggleLocale}
         onToggleTheme={toggleTheme}
         onSelectPreset={setThemePreset}
         onToggleLowRam={toggleLowRam}

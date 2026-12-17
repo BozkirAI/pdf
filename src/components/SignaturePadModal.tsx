@@ -1,10 +1,13 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { SavedSignatureItem } from "../types/pdf";
+import type { Locale } from "../lib/i18n";
+import { WORKBENCH_STRINGS } from "../lib/i18nWorkbench";
 import { processImageFile } from "../lib/imageTools";
 import { IconCheck, IconPenTool, IconStamp, IconTrash, IconUpload, IconX } from "./Icons";
 
 interface SignaturePadModalProps {
+  locale: Locale;
   isOpen: boolean;
   initialTab?: "signature" | "stamp";
   savedItems: SavedSignatureItem[];
@@ -21,14 +24,10 @@ interface StrokePoint {
   w: number;
 }
 
-const INK_COLORS = [
-  { label: "Siyah Mürekkep", value: "#0f172a" },
-  { label: "Lacivert Dolma Kalem", value: "#1e3a8a" },
-  { label: "Koyu Grafit", value: "#374151" },
-  { label: "Kırmızı Kaşe", value: "#991b1b" },
-];
+const INK_VALUES = ["#0f172a", "#1e3a8a", "#374151", "#991b1b"];
 
 export function SignaturePadModal({
+  locale,
   isOpen,
   initialTab = "signature",
   savedItems,
@@ -37,13 +36,14 @@ export function SignaturePadModal({
   onInsertExisting,
   onDeleteSaved,
 }: SignaturePadModalProps): JSX.Element | null {
+  const t = WORKBENCH_STRINGS[locale];
   const [tab, setTab] = useState<"signature" | "stamp">(initialTab);
   const [inkColor, setInkColor] = useState("#0f172a");
   const [baseThickness, setBaseThickness] = useState(3.2);
-  const [name, setName] = useState("El Yazısı İmzam");
+  const [name, setName] = useState(t.sigDefaultName);
   const [hasInk, setHasInk] = useState(false);
   const [stampPreview, setStampPreview] = useState<string | null>(null);
-  const [stampName, setStampName] = useState("Kurumsal Kaşe");
+  const [stampName, setStampName] = useState(t.sigStampDefaultName);
   const [error, setError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,7 +54,9 @@ export function SignaturePadModal({
 
   useEffect(() => {
     setTab(initialTab);
-  }, [initialTab, isOpen]);
+    setName(t.sigDefaultName);
+    setStampName(t.sigStampDefaultName);
+  }, [initialTab, isOpen, t.sigDefaultName, t.sigStampDefaultName]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -129,8 +131,7 @@ export function SignaturePadModal({
     if (dist < 1.2) return;
 
     const dt = Math.max(1, now - prev.t);
-    const velocity = dist / dt; // px / ms
-    // Velocity-sensitive ink flow: fast stroke narrows, slow stroke thickens naturally
+    const velocity = dist / dt;
     const targetW = Math.max(
       baseThickness * 0.42,
       Math.min(baseThickness * 1.45, baseThickness * (1.28 - velocity * 0.48))
@@ -224,14 +225,14 @@ export function SignaturePadModal({
   const handleConfirmSignature = () => {
     const dataUrl = trimSignatureCanvas();
     if (!dataUrl) {
-      setError("Önce imza alanına bir imza çizmelisin.");
+      setError(t.sigErrDrawFirst);
       return;
     }
     setError(null);
     onSaveAndInsert({
       id: `sig-${Date.now()}`,
       kind: "signature",
-      name: name.trim() || "El Yazısı İmza",
+      name: name.trim() || t.sigDefaultName,
       dataUrl,
       createdAt: Date.now(),
     });
@@ -245,23 +246,23 @@ export function SignaturePadModal({
     try {
       const processed = await processImageFile(file, { preserveAlpha: true });
       setStampPreview(processed.dataUrl);
-      setStampName(file.name.replace(/\.[^.]+$/, "") || "Kurumsal Kaşe");
+      setStampName(file.name.replace(/\.[^.]+$/, "") || t.sigStampDefaultName);
       setError(null);
     } catch {
-      setError("Kaşe görseli okunamadı. Şeffaf PNG veya JPG seç.");
+      setError(t.sigErrStampRead);
     }
     input.value = "";
   };
 
   const handleConfirmStamp = () => {
     if (!stampPreview) {
-      setError("Önce şeffaf PNG kaşe görseli seçmelisin.");
+      setError(t.sigErrStampFirst);
       return;
     }
     onSaveAndInsert({
       id: `stmp-${Date.now()}`,
       kind: "stamp",
-      name: stampName.trim() || "Kurumsal Kaşe",
+      name: stampName.trim() || t.sigStampDefaultName,
       dataUrl: stampPreview,
       createdAt: Date.now(),
     });
@@ -283,24 +284,23 @@ export function SignaturePadModal({
         >
           <div>
             <h2 id="sig-modal-title" class="text-base font-bold">
-              İmza ve Kurumsal Kaşe Kasası
+              {t.sigModalTitle}
             </h2>
             <p class="text-xs" style={{ color: "var(--ink-muted)" }}>
-              Şablonlar yalnızca bu cihazdaki IndexedDB deposunda saklanır.
+              {t.sigModalSub}
             </p>
           </div>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            aria-label="Pencereyi kapat"
+            aria-label={t.sigModalCloseAria}
             class="pressable btn-subtle flex h-8 w-8 items-center justify-center"
           >
             <IconX size={16} />
           </button>
         </div>
 
-        {/* Mode tabs */}
         <div
           class="flex gap-2 border-b px-5 py-2.5"
           style={{
@@ -316,7 +316,7 @@ export function SignaturePadModal({
             }`}
           >
             <IconPenTool size={14} />
-            <span>El Yazısı Bézier İmza</span>
+            <span>{t.sigTabHand}</span>
           </button>
           <button
             type="button"
@@ -326,7 +326,7 @@ export function SignaturePadModal({
             }`}
           >
             <IconStamp size={14} />
-            <span>Şeffaf PNG Kurumsal Kaşe</span>
+            <span>{t.sigTabStamp}</span>
           </button>
         </div>
 
@@ -335,31 +335,37 @@ export function SignaturePadModal({
             <>
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
-                  <span class="text-xs font-semibold" style={{ color: "var(--ink-secondary)" }}>
-                    Mürekkep:
+                  <span
+                    class="text-xs font-semibold"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    {t.sigInkLabel}
                   </span>
-                  {INK_COLORS.map((c) => (
+                  {INK_VALUES.map((val, idx) => (
                     <button
-                      key={c.value}
+                      key={val}
                       type="button"
-                      onClick={() => setInkColor(c.value)}
-                      aria-label={c.label}
-                      aria-pressed={inkColor === c.value}
+                      onClick={() => setInkColor(val)}
+                      aria-label={t.sigInkColors[idx] ?? val}
+                      aria-pressed={inkColor === val}
                       class="h-6 w-6 rounded-full border-2 transition-transform"
                       style={{
-                        backgroundColor: c.value,
+                        backgroundColor: val,
                         borderColor:
-                          inkColor === c.value
+                          inkColor === val
                             ? "var(--border-strong)"
                             : "transparent",
-                        transform: inkColor === c.value ? "scale(1.15)" : "scale(1)",
+                        transform: inkColor === val ? "scale(1.15)" : "scale(1)",
                       }}
                     />
                   ))}
                 </div>
 
-                <label class="flex items-center gap-2 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
-                  <span>Kalınlık</span>
+                <label
+                  class="flex items-center gap-2 text-xs font-medium"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <span>{t.sigThicknessLabel}</span>
                   <input
                     type="range"
                     min="1.8"
@@ -367,7 +373,9 @@ export function SignaturePadModal({
                     step="0.2"
                     value={baseThickness}
                     onInput={(e) =>
-                      setBaseThickness(Number((e.currentTarget as HTMLInputElement).value))
+                      setBaseThickness(
+                        Number((e.currentTarget as HTMLInputElement).value)
+                      )
                     }
                     class="w-24"
                   />
@@ -388,11 +396,11 @@ export function SignaturePadModal({
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
                   class="block h-[200px] w-full cursor-crosshair touch-none"
-                  aria-label="El yazısı imza çizim alanı"
+                  aria-label={t.sigCanvasAria}
                 />
                 {!hasInk && (
-                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-medium text-neutral-400">
-                    Fare veya parmakla imzanı çiz — çizim hızına göre mürekkep incelir ve kalınlaşır
+                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs font-medium text-neutral-400">
+                    {t.sigPlaceholder}
                   </div>
                 )}
               </div>
@@ -400,14 +408,16 @@ export function SignaturePadModal({
               <div class="flex flex-wrap items-center gap-3">
                 <div class="min-w-[180px] flex-1">
                   <label class="ed-label" htmlFor="sig-name-input">
-                    Şablon adı (cihazda saklanır)
+                    {t.sigNameLabel}
                   </label>
                   <input
                     id="sig-name-input"
                     type="text"
                     class="ed-input"
                     value={name}
-                    onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
+                    onInput={(e) =>
+                      setName((e.currentTarget as HTMLInputElement).value)
+                    }
                   />
                 </div>
                 <div class="flex items-end gap-2 pt-5">
@@ -416,7 +426,7 @@ export function SignaturePadModal({
                     onClick={clearCanvas}
                     class="pressable btn-subtle px-3 py-2 text-xs font-semibold"
                   >
-                    Temizle
+                    {t.sigClearBtn}
                   </button>
                   <button
                     type="button"
@@ -424,7 +434,7 @@ export function SignaturePadModal({
                     class="pressable btn-ink inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
                   >
                     <IconCheck size={14} />
-                    <span>Kaydet ve Sayfaya Ekle</span>
+                    <span>{t.sigSaveInsertBtn}</span>
                   </button>
                 </div>
               </div>
@@ -448,8 +458,8 @@ export function SignaturePadModal({
                 {stampPreview ? (
                   <img
                     src={stampPreview}
-                    alt="Seçili kaşe önizlemesi"
-                    class="mb-3 max-h-36 max-w-full rounded border bg-white p-2 object-contain"
+                    alt={t.sigStampAlt}
+                    class="mb-3 max-h-36 max-w-full rounded border bg-white object-contain p-2"
                   />
                 ) : (
                   <IconStamp size={28} class="mb-2 opacity-60" />
@@ -460,21 +470,23 @@ export function SignaturePadModal({
                   class="pressable btn-outline inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
                 >
                   <IconUpload size={14} />
-                  <span>{stampPreview ? "Başka Kaşe Seç" : "Şeffaf PNG Kaşe Yükle"}</span>
+                  <span>{stampPreview ? t.sigStampChange : t.sigStampPick}</span>
                 </button>
               </div>
 
               <div class="flex flex-wrap items-end gap-3">
                 <div class="min-w-[180px] flex-1">
                   <label class="ed-label" htmlFor="stamp-name-input">
-                    Kaşe adı
+                    {t.sigStampNameLabel}
                   </label>
                   <input
                     id="stamp-name-input"
                     type="text"
                     class="ed-input"
                     value={stampName}
-                    onInput={(e) => setStampName((e.currentTarget as HTMLInputElement).value)}
+                    onInput={(e) =>
+                      setStampName((e.currentTarget as HTMLInputElement).value)
+                    }
                   />
                 </div>
                 <button
@@ -483,7 +495,7 @@ export function SignaturePadModal({
                   class="pressable btn-ink inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
                 >
                   <IconCheck size={14} />
-                  <span>Kaydet ve Sayfaya Ekle</span>
+                  <span>{t.sigSaveInsertBtn}</span>
                 </button>
               </div>
             </div>
@@ -503,11 +515,16 @@ export function SignaturePadModal({
             </p>
           )}
 
-          {/* Saved IndexedDB Library */}
           {savedItems.length > 0 && (
-            <div class="border-t pt-3.5" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="mb-2 text-xs font-semibold" style={{ color: "var(--ink-secondary)" }}>
-                Cihazdaki Kayıtlı İmza ve Kaşeler ({savedItems.length})
+            <div
+              class="border-t pt-3.5"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <div
+                class="mb-2 text-xs font-semibold"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                {t.sigSavedHeading(savedItems.length)}
               </div>
               <div class="grid max-h-36 grid-cols-2 gap-2 overflow-y-auto thin-scroll sm:grid-cols-3">
                 {savedItems.map((item) => (
@@ -526,7 +543,7 @@ export function SignaturePadModal({
                         onClose();
                       }}
                       class="flex h-12 items-center justify-center rounded bg-white p-1"
-                      title={`${item.name} — sayfaya ekle`}
+                      title={t.sigInsertTitle(item.name)}
                     >
                       <img
                         src={item.dataUrl}
@@ -535,11 +552,13 @@ export function SignaturePadModal({
                       />
                     </button>
                     <div class="mt-1.5 flex items-center justify-between gap-1">
-                      <span class="truncate text-[11px] font-medium">{item.name}</span>
+                      <span class="truncate text-[11px] font-medium">
+                        {item.name}
+                      </span>
                       <button
                         type="button"
                         onClick={() => onDeleteSaved(item.id)}
-                        aria-label={`${item.name} şablonunu sil`}
+                        aria-label={t.sigDeleteAria(item.name)}
                         class="rounded p-1 opacity-70 hover:opacity-100"
                       >
                         <IconTrash size={12} />

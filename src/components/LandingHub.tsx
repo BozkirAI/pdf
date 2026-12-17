@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ResolvedTheme, ThemePresetId, WorkbenchTool } from "../types/pdf";
+import { LANDING_STRINGS, type Locale } from "../lib/i18n";
 import { THEME_PRESETS } from "../lib/theme";
 import { BrandWordmark } from "./BrandWordmark";
 import {
@@ -22,11 +23,13 @@ import {
 } from "./Icons";
 
 interface LandingHubProps {
+  locale: Locale;
   themePreset: ThemePresetId;
   resolvedTheme: ResolvedTheme;
   lowRam: boolean;
   isOnline: boolean;
   isLoadingSample: boolean;
+  onToggleLocale: () => void;
   onToggleTheme: (origin?: { x: number; y: number }) => void;
   onSelectPreset: (id: ThemePresetId, origin?: { x: number; y: number }) => void;
   onToggleLowRam: () => void;
@@ -35,81 +38,26 @@ interface LandingHubProps {
   onOpenToolDirectly: (tool: WorkbenchTool) => void;
 }
 
-interface ToolCardDef {
-  id: WorkbenchTool;
-  title: string;
-  subtitle: string;
-  badge: string;
-  icon: (p: { size?: number; class?: string }) => JSX.Element;
-  highlights: string[];
-  directNoFile?: boolean;
-}
-
-const TOOL_CARDS: ToolCardDef[] = [
-  {
-    id: "organize",
-    title: "Birleştir ve Sayfa Yönet",
-    subtitle:
-      "Birden fazla PDF ve görseli tek masada topla; sürükleyip sırala, 90°/180°/270° döndür, aralık seçip böl veya boş not sayfası ekle.",
-    badge: "Sınırsız Sayfa",
-    icon: IconLayers,
-    highlights: ["Çoklu PDF + Görsel", "Sürükle-Sırala (FLIP)", "Aralıkla Bölme (Split)"],
-  },
-  {
-    id: "annotate",
-    title: "İmzala ve Üzerine Yaz",
-    subtitle:
-      "Türkçe karakter uyumlu metin kutusu, tarih damgası, onay işareti, fosforlu vurgu, ok/kutu çizimi, el yazısı Bézier imza ve PNG kaşe ekle.",
-    badge: "Yerel İmza Kasası",
-    icon: IconPenTool,
-    highlights: ["Hız Duyarlı El Yazısı", "Şeffaf PNG Kaşe", "IndexedDB Şablonlar"],
-  },
-  {
-    id: "redact",
-    title: "Güvenli Sansür (True Redaction)",
-    subtitle:
-      "T.C. kimlik no veya telefon gibi satırları piksellere yakarak kalıcı karart. Metin ağacından tamamen kazınır; kopyala-yapıştır sızıntısı olmaz.",
-    badge: "İmza Özellik",
-    icon: IconShieldAlert,
-    highlights: ["Piksel Yakma (216-300 DPI)", "Sıfır Metin Sızıntısı", "Mühürleme Doğrulaması"],
-  },
-  {
-    id: "polish",
-    title: "Numara, Filigran ve Meta Veri",
-    subtitle:
-      "Sayfa veya Bates numarası bas, çapraz yarı saydam filigran ekle ve gizli yazar/yazılım/tarih meta verilerini tek tıkla sıfırla.",
-    badge: "Resmi Evrak",
-    icon: IconStamp,
-    highlights: ["Sayfa 1 / N & Bates", "Çapraz Filigran", "Meta Veri Temizleyici"],
-  },
-  {
-    id: "print",
-    title: "Baskı Tasarruf ve Kimlik Dizici",
-    subtitle:
-      "2 veya 4 sayfayı tek A4 yaprağına fotokopi tasarruflu diz ya da kimlik, öğrenci kartı ve ehliyetin ön-arkasını gerçek boyutta A4'e yerleştir.",
-    badge: "İmza Özellik",
-    icon: IconPrinter,
-    highlights: ["2-Up / 4-Up A4 Izgara", "ISO 85,6×53,98 mm Kart", "Kesim İşaretli Çıktı"],
-    directNoFile: true,
-  },
-  {
-    id: "convert",
-    title: "Görsel ve Metin Dönüştür",
-    subtitle:
-      "Defter veya tahta fotoğraflarını kontrast iyileştirmeli A4 PDF yap, sayfaları yüksek DPI PNG/JPG ZIP al ya da düz metni .txt / .md çıkar.",
-    badge: "Çoklu Biçim",
-    icon: IconImage,
-    highlights: ["Tahta/Defter → A4 PDF", "Yüksek DPI ZIP", ".txt / .md Metin Çıkar"],
-    directNoFile: true,
-  },
-];
+const TOOL_ICONS: Record<
+  WorkbenchTool,
+  (p: { size?: number; class?: string }) => JSX.Element
+> = {
+  organize: IconLayers,
+  annotate: IconPenTool,
+  redact: IconShieldAlert,
+  polish: IconStamp,
+  print: IconPrinter,
+  convert: IconImage,
+};
 
 export function LandingHub({
+  locale,
   themePreset,
   resolvedTheme,
   lowRam,
   isOnline,
   isLoadingSample,
+  onToggleLocale,
   onToggleTheme,
   onSelectPreset,
   onToggleLowRam,
@@ -117,6 +65,7 @@ export function LandingHub({
   onOpenSample,
   onOpenToolDirectly,
 }: LandingHubProps): JSX.Element {
+  const t = LANDING_STRINGS[locale];
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingTool, setPendingTool] = useState<WorkbenchTool>("organize");
@@ -187,7 +136,7 @@ export function LandingHub({
   return (
     <div class="flex min-h-dvh flex-col">
       <a href="#main-content" class="skip-link">
-        İçeriğe atla
+        {t.skipToContent}
       </a>
 
       {/* Editorial Sticky Header */}
@@ -195,20 +144,23 @@ export function LandingHub({
         class="glass-header sticky top-0 z-30 border-b"
         style={{ borderColor: "var(--border-hairline)" }}
       >
-        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
           <div class="flex items-center gap-3">
-            <BrandWordmark resolvedTheme={resolvedTheme} />
+            <BrandWordmark
+              resolvedTheme={resolvedTheme}
+              badgeText={t.studioBadge}
+            />
             <span
-              class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium md:inline-flex"
+              class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium lg:inline-flex"
               style={{
                 borderColor: "var(--border-hairline)",
                 backgroundColor: "var(--surface-subtle)",
                 color: "var(--ink-secondary)",
               }}
-              title="Dosyalar sunucuya yüklenmez; CSP connect-src yalnızca yerel kaynaklara izin verir."
+              title={t.privacyTitle}
             >
               <IconLock size={13} />
-              <span>%100 Yerel · 0 B Ağ</span>
+              <span>{t.privacyPill}</span>
             </span>
             {!isOnline && (
               <span
@@ -219,22 +171,35 @@ export function LandingHub({
                 }}
               >
                 <IconWifiOff size={13} />
-                <span>Çevrimdışı</span>
+                <span>{t.offline}</span>
               </span>
             )}
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            {/* TR / EN Language Switcher */}
+            <button
+              type="button"
+              onClick={onToggleLocale}
+              aria-label={t.langToggleAria}
+              title={t.langToggleAria}
+              class="pressable btn-subtle font-mono-code inline-flex h-9 items-center gap-1 px-2.5 text-xs font-bold tracking-tight"
+            >
+              <span style={{ opacity: locale === "tr" ? 1 : 0.45 }}>TR</span>
+              <span style={{ opacity: 0.35 }}>/</span>
+              <span style={{ opacity: locale === "en" ? 1 : 0.45 }}>EN</span>
+            </button>
+
             <button
               type="button"
               onClick={onToggleLowRam}
               aria-pressed={lowRam}
               class="pressable btn-subtle inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold"
-              title="Animasyonları ve cam efektlerini kapatarak okul veya düşük RAM cihazlarda hafif modda çalış"
+              title={t.lowRamTitle}
             >
               <IconZap size={14} />
               <span class="hidden sm:inline">
-                {lowRam ? "Düşük RAM: Açık" : "Animasyonsuz Mod"}
+                {lowRam ? t.lowRamOn : t.lowRamOff}
               </span>
             </button>
 
@@ -245,11 +210,11 @@ export function LandingHub({
                 onClick={() => setPresetMenuOpen((v) => !v)}
                 aria-expanded={presetMenuOpen}
                 aria-haspopup="menu"
-                aria-label="Tema paleti seç"
+                aria-label={t.paletteAria}
                 class="pressable btn-subtle hidden items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold sm:inline-flex"
               >
                 <span class="flex items-center gap-0.5" aria-hidden="true">
-                  {THEME_PRESETS.find((t) => t.id === themePreset)?.swatches.map(
+                  {THEME_PRESETS.find((p) => p.id === themePreset)?.swatches.map(
                     (c, idx) => (
                       <span
                         key={idx}
@@ -262,7 +227,7 @@ export function LandingHub({
                     )
                   )}
                 </span>
-                <span>Palet</span>
+                <span>{t.paletteLabel}</span>
               </button>
 
               {presetMenuOpen && (
@@ -270,27 +235,27 @@ export function LandingHub({
                   role="menu"
                   class="panel-frame absolute end-0 top-11 z-40 w-52 p-1.5"
                 >
-                  {THEME_PRESETS.map((t) => (
+                  {THEME_PRESETS.map((p) => (
                     <button
-                      key={t.id}
+                      key={p.id}
                       type="button"
                       role="menuitemradio"
-                      aria-checked={themePreset === t.id}
+                      aria-checked={themePreset === p.id}
                       onClick={(e) => {
                         setPresetMenuOpen(false);
-                        onSelectPreset(t.id, { x: e.clientX, y: e.clientY });
+                        onSelectPreset(p.id, { x: e.clientX, y: e.clientY });
                       }}
                       class="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors"
                       style={{
                         backgroundColor:
-                          themePreset === t.id
+                          themePreset === p.id
                             ? "var(--surface-elevated)"
                             : "transparent",
                       }}
                     >
-                      <span>{t.name}</span>
+                      <span>{t.themeNames[p.id]}</span>
                       <span class="flex items-center gap-1" aria-hidden="true">
-                        {t.swatches.map((s, idx) => (
+                        {p.swatches.map((s, idx) => (
                           <span
                             key={idx}
                             class="h-3 w-3 rounded-full border"
@@ -309,16 +274,12 @@ export function LandingHub({
 
             <button
               type="button"
-              onClick={(e) =>
-                onToggleTheme({ x: e.clientX, y: e.clientY })
-              }
+              onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
               aria-label={
-                resolvedTheme === "dark"
-                  ? "Aydınlık temaya geç"
-                  : "Koyu temaya geç"
+                resolvedTheme === "dark" ? t.themeToLight : t.themeToDark
               }
               class="pressable btn-subtle inline-flex h-9 w-9 items-center justify-center"
-              title="Tema değiştir (dairesel geçiş)"
+              title={t.themeToggleTitle}
             >
               {resolvedTheme === "dark" ? (
                 <IconSun size={16} />
@@ -330,7 +291,10 @@ export function LandingHub({
         </div>
       </header>
 
-      <main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-14">
+      <main
+        id="main-content"
+        class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-14"
+      >
         <input
           ref={fileInputRef}
           type="file"
@@ -338,7 +302,7 @@ export function LandingHub({
           accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
           class="hidden"
           onChange={handleFileChange}
-          aria-label="PDF veya görsel dosyası seç"
+          aria-label={t.fileInputAria}
         />
 
         {/* Editorial Hero + Magnetic Dropzone */}
@@ -358,27 +322,25 @@ export function LandingHub({
                   style={{ backgroundColor: "var(--border-strong)" }}
                   aria-hidden="true"
                 />
-                Ücretsiz · Reklamsız · Dosya limiti yok · Çevrimdışı PWA
+                {t.heroEyebrow}
               </span>
             </div>
 
             <h1 class="text-3xl leading-[1.08] tracking-tight sm:text-5xl">
-              <span class="brand-light">KonPLR ile dosyaların cihazında kalır. </span>
-              <span class="brand-emphasis pe-1.5">Tarayıcı içi</span>{" "}
-              <span class="brand-light">PDF stüdyosu.</span>
+              <span class="brand-light">{t.heroLead}</span>
+              <span class="brand-emphasis pe-1.5">{t.heroEmphasis}</span>{" "}
+              <span class="brand-light">{t.heroTail}</span>
             </h1>
 
             <p
               class="max-w-xl text-sm leading-relaxed sm:text-base"
               style={{ color: "var(--ink-secondary)" }}
             >
-              Birleştir, böl, el yazısıyla imzala, piksellere yakarak kalıcı sansürle ve
-              fotokopi tasarruflu A4 çıktılar hazırla.{" "}
+              {t.heroBodyBefore}
               <strong style={{ color: "var(--ink-primary)" }}>
-                Sunucuya tek bayt bile yüklenmez;
-              </strong>{" "}
-              kimlik fotokopisi, sınav kâğıdı ve resmi sözleşmeler yalnızca kendi tarayıcının
-              belleğinde işlenir.
+                {t.heroBodyStrong}
+              </strong>
+              {t.heroBodyAfter}
             </p>
 
             <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -388,7 +350,7 @@ export function LandingHub({
                 class="pressable btn-ink inline-flex items-center gap-2 px-5 py-3 text-sm font-bold"
               >
                 <IconUpload size={16} />
-                <span>PDF veya Görsel Seç</span>
+                <span>{t.btnPickFiles}</span>
               </button>
 
               <button
@@ -402,11 +364,7 @@ export function LandingHub({
                 ) : (
                   <IconSparkles size={16} />
                 )}
-                <span>
-                  {isLoadingSample
-                    ? "Örnek belge hazırlanıyor..."
-                    : "4 Sayfalık Türkçe Örnek Belgeyi Aç"}
-                </span>
+                <span>{isLoadingSample ? t.btnSampleLoading : t.btnSample}</span>
               </button>
             </div>
 
@@ -416,9 +374,9 @@ export function LandingHub({
             >
               <span class="font-mono-code">CSP connect-src 'self'</span>
               <span>·</span>
-              <span>Yerel PDF.js Worker</span>
+              <span>{t.metaWorker}</span>
               <span>·</span>
-              <span>MIT Açık Kaynak</span>
+              <span>{t.metaLicense}</span>
             </div>
           </div>
 
@@ -426,7 +384,7 @@ export function LandingHub({
           <div class="lg:col-span-6">
             <div
               role="region"
-              aria-label="Dosya bırakma alanı"
+              aria-label={t.dropzoneRegionAria}
               class={`panel-frame relative p-6 sm:p-8 ${
                 isDragging ? "dropzone-active" : ""
               }`}
@@ -461,16 +419,13 @@ export function LandingHub({
                 </div>
 
                 <h2 class="text-base font-bold tracking-tight sm:text-lg">
-                  {isDragging
-                    ? "Bırak ve yerel stüdyoyu aç"
-                    : "PDF veya fotoğrafları buraya sürükle"}
+                  {isDragging ? t.dropzoneDraggingTitle : t.dropzoneIdleTitle}
                 </h2>
                 <p
                   class="mt-1.5 max-w-sm text-xs leading-relaxed sm:text-sm"
                   style={{ color: "var(--ink-secondary)" }}
                 >
-                  Birden fazla PDF, PNG, JPG veya WebP dosyasını aynı anda bırakabilirsin.
-                  Dosya boyutu ya da sayfa sayısı sınırı yoktur.
+                  {t.dropzoneSubtitle}
                 </p>
 
                 <div class="mt-5 flex flex-wrap justify-center gap-2">
@@ -479,14 +434,14 @@ export function LandingHub({
                     onClick={() => triggerPicker("organize")}
                     class="pressable btn-ink px-4 py-2 text-xs font-bold"
                   >
-                    Dosya Gözat
+                    {t.btnBrowse}
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenToolDirectly("print")}
                     class="pressable btn-subtle px-3.5 py-2 text-xs font-semibold"
                   >
-                    Kimlik A4 Diziciyi Aç
+                    {t.btnOpenIdCard}
                   </button>
                 </div>
 
@@ -498,22 +453,31 @@ export function LandingHub({
                   }}
                 >
                   <div>
-                    <div class="font-mono-code font-bold" style={{ color: "var(--ink-primary)" }}>
-                      0 Bayt
+                    <div
+                      class="font-mono-code font-bold"
+                      style={{ color: "var(--ink-primary)" }}
+                    >
+                      {t.statZeroVal}
                     </div>
-                    <div>Sunucu yüklemesi</div>
+                    <div>{t.statZeroLabel}</div>
                   </div>
                   <div>
-                    <div class="font-mono-code font-bold" style={{ color: "var(--ink-primary)" }}>
-                      Lazy Motor
+                    <div
+                      class="font-mono-code font-bold"
+                      style={{ color: "var(--ink-primary)" }}
+                    >
+                      {t.statLazyVal}
                     </div>
-                    <div>Açılışta yüklenmez</div>
+                    <div>{t.statLazyLabel}</div>
                   </div>
                   <div>
-                    <div class="font-mono-code font-bold" style={{ color: "var(--ink-primary)" }}>
+                    <div
+                      class="font-mono-code font-bold"
+                      style={{ color: "var(--ink-primary)" }}
+                    >
                       IndexedDB
                     </div>
-                    <div>Yerel imza şablonu</div>
+                    <div>{t.statIdbLabel}</div>
                   </div>
                 </div>
               </div>
@@ -525,11 +489,14 @@ export function LandingHub({
         <section aria-labelledby="tools-heading" class="mt-14 sm:mt-16">
           <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="tools-heading" class="text-xl font-bold tracking-tight sm:text-2xl">
-                Araç Merkezi
+              <h2
+                id="tools-heading"
+                class="text-xl font-bold tracking-tight sm:text-2xl"
+              >
+                {t.toolsHeading}
               </h2>
               <p class="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
-                İstediğin aracı seç; dosya seçerek ya da hazır 4 sayfalık Türkçe örnek belgeyle hemen başla.
+                {t.toolsSubtitle}
               </p>
             </div>
             <span
@@ -540,13 +507,15 @@ export function LandingHub({
                 color: "var(--ink-secondary)",
               }}
             >
-              6 modül · tek çalışma masası
+              {t.toolsBadge}
             </span>
           </div>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TOOL_CARDS.map((card) => {
-              const Icon = card.icon;
+            {t.toolCards.map((card) => {
+              const Icon = TOOL_ICONS[card.id];
+              const isSignature =
+                card.id === "redact" || card.id === "print";
               return (
                 <article
                   key={card.id}
@@ -567,18 +536,15 @@ export function LandingHub({
                       <span
                         class="font-mono-code rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                         style={{
-                          borderColor:
-                            card.badge === "İmza Özellik"
-                              ? "var(--border-strong)"
-                              : "var(--border-hairline)",
-                          backgroundColor:
-                            card.badge === "İmza Özellik"
-                              ? "var(--inv-bg)"
-                              : "var(--surface-subtle)",
-                          color:
-                            card.badge === "İmza Özellik"
-                              ? "var(--inv-ink)"
-                              : "var(--ink-secondary)",
+                          borderColor: isSignature
+                            ? "var(--border-strong)"
+                            : "var(--border-hairline)",
+                          backgroundColor: isSignature
+                            ? "var(--inv-bg)"
+                            : "var(--surface-subtle)",
+                          color: isSignature
+                            ? "var(--inv-ink)"
+                            : "var(--ink-secondary)",
                         }}
                       >
                         {card.badge}
@@ -612,14 +578,17 @@ export function LandingHub({
                     </ul>
                   </div>
 
-                  <div class="mt-5 flex items-center gap-2 border-t pt-3.5" style={{ borderColor: "var(--border-hairline)" }}>
+                  <div
+                    class="mt-5 flex items-center gap-2 border-t pt-3.5"
+                    style={{ borderColor: "var(--border-hairline)" }}
+                  >
                     {card.directNoFile ? (
                       <button
                         type="button"
                         onClick={() => onOpenToolDirectly(card.id)}
                         class="pressable btn-ink flex-1 px-3 py-2 text-xs font-bold"
                       >
-                        Aracı Aç
+                        {t.btnOpenTool}
                       </button>
                     ) : (
                       <button
@@ -627,7 +596,7 @@ export function LandingHub({
                         onClick={() => triggerPicker(card.id)}
                         class="pressable btn-ink flex-1 px-3 py-2 text-xs font-bold"
                       >
-                        Dosya ile Başla
+                        {t.btnStartWithFile}
                       </button>
                     )}
                     <button
@@ -636,7 +605,7 @@ export function LandingHub({
                       disabled={isLoadingSample}
                       class="pressable btn-subtle px-3 py-2 text-xs font-semibold"
                     >
-                      Örnek PDF
+                      {t.btnSampleShort}
                     </button>
                   </div>
                 </article>
@@ -647,31 +616,36 @@ export function LandingHub({
 
         {/* Privacy & Architecture Strip */}
         <section
-          aria-label="Gizlilik ve teknik garanti"
+          aria-label={t.privacySectionAria}
           class="panel-frame mt-14 grid grid-cols-1 gap-6 p-6 sm:grid-cols-3"
         >
           <div>
-            <h3 class="text-sm font-bold">Sıfır Sunucu ve Sıkı CSP</h3>
-            <p class="mt-1 text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-              Tarayıcı geliştirici araçlarının Ağ (Network) sekmesini açtığında yalnızca kendi
-              sayfanı görürsün. <code class="font-mono-code">connect-src 'self'</code> kuralı
-              herhangi bir harici sunucuya veri çıkışını teknik olarak engeller.
+            <h3 class="text-sm font-bold">{t.pillar1Title}</h3>
+            <p
+              class="mt-1 text-xs leading-relaxed"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              {t.pillar1Before}
+              <code class="font-mono-code">connect-src 'self'</code>
+              {t.pillar1After}
             </p>
           </div>
           <div>
-            <h3 class="text-sm font-bold">Gerçek Kalıcı Sansür</h3>
-            <p class="mt-1 text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-              Siyah kutu çizmek metni gizlemez; alttaki yazı kopyalanabilir. Güvenli Sansür
-              modumuz ilgili sayfayı yüksek DPI görsele dönüştürüp pikselleri kalıcı yakar ve
-              metin katmanını tamamen siler.
+            <h3 class="text-sm font-bold">{t.pillar2Title}</h3>
+            <p
+              class="mt-1 text-xs leading-relaxed"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              {t.pillar2Body}
             </p>
           </div>
           <div>
-            <h3 class="text-sm font-bold">Okul Bilgisayarları ve Çevrimdışı PWA</h3>
-            <p class="mt-1 text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-              PDF motoru yalnızca dosya açıldığında dinamik olarak yüklenir. Service Worker
-              önbelleği sayesinde internetsiz ortamda veya MEB filtreli okul ağında sorunsuz
-              çalışır.
+            <h3 class="text-sm font-bold">{t.pillar3Title}</h3>
+            <p
+              class="mt-1 text-xs leading-relaxed"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              {t.pillar3Body}
             </p>
           </div>
         </section>
@@ -688,9 +662,9 @@ export function LandingHub({
         <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-4 sm:flex-row sm:items-center sm:px-6">
           <div>
             <strong style={{ color: "var(--ink-primary)" }}>
-              KonPLR · BozkırEdu PDF Stüdyosu
+              {t.footerBrand}
             </strong>{" "}
-            (pdf.bozkiredu.org) · Geliştirici: Deniz Çınar Güven (BozkırAI / BozkırEdu) · MIT Lisansı
+            {t.footerMeta}
           </div>
           <div class="flex items-center gap-4">
             <a

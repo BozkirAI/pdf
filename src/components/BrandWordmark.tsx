@@ -3,11 +3,13 @@ import type { ResolvedTheme } from "../types/pdf";
 
 interface BrandWordmarkProps {
   resolvedTheme: ResolvedTheme;
+  badgeText?: string;
   compact?: boolean;
 }
 
 export function BrandWordmark({
   resolvedTheme,
+  badgeText = "PDF Stüdyosu",
   compact = false,
 }: BrandWordmarkProps): JSX.Element {
   const isDark = resolvedTheme === "dark";
@@ -46,7 +48,7 @@ export function BrandWordmark({
             color: "var(--ink-secondary)",
           }}
         >
-          PDF Stüdyosu
+          {badgeText}
         </span>
       )}
     </span>

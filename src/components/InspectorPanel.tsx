@@ -11,6 +11,8 @@ import type {
   WorkbenchTool,
   WorkspacePage,
 } from "../types/pdf";
+import type { Locale } from "../lib/i18n";
+import { WORKBENCH_STRINGS } from "../lib/i18nWorkbench";
 import type { DrawToolMode } from "./PageCanvasStage";
 import {
   IconCheck,
@@ -33,11 +35,11 @@ import {
 } from "./Icons";
 
 interface InspectorPanelProps {
+  locale: Locale;
   tool: WorkbenchTool;
   pages: WorkspacePage[];
   activePage: WorkspacePage | null;
   activePageIndex: number;
-  // Organize
   onSelectRange: (expr: string) => void;
   onSelectPreset: (kind: "all" | "none" | "odd" | "even") => void;
   onRotateSelected: (deg: 90 | 180 | 270) => void;
@@ -46,7 +48,6 @@ interface InspectorPanelProps {
   onSplitSelected: () => void;
   onSplitRanges: (rangesExpr: string) => void;
   onSplitEveryPage: () => void;
-  // Annotate
   drawMode: DrawToolMode;
   drawColor: string;
   drawFontSize: number;
@@ -57,20 +58,17 @@ interface InspectorPanelProps {
   onOpenSignatureModal: (tab: "signature" | "stamp") => void;
   onQuickInsertSaved: (item: SavedSignatureItem) => void;
   onClearActiveAnnotations: () => void;
-  // Redact
   trueRedactionDpi: number;
   isBurningRedaction: boolean;
   onSetRedactionDpi: (dpi: number) => void;
   onBurnTrueRedactions: () => void;
   onClearActiveRedactions: () => void;
-  // Polish (Numbering + Watermark + Metadata)
   numbering: PageNumberingConfig;
   watermark: WatermarkConfig;
   metadata: MetadataConfig;
   onChangeNumbering: (patch: Partial<PageNumberingConfig>) => void;
   onChangeWatermark: (patch: Partial<WatermarkConfig>) => void;
   onChangeMetadata: (patch: Partial<MetadataConfig>) => void;
-  // Print (N-Up + ID Card)
   printSubMode: "nup" | "idcard";
   nupConfig: NUpConfig;
   idCardConfig: IdCardConfig;
@@ -81,21 +79,27 @@ interface InspectorPanelProps {
   onChangeIdCard: (patch: Partial<IdCardConfig>) => void;
   onPickIdCardImage: (side: "front" | "back", file: File) => void;
   onExportIdCard: () => void;
-  // Convert (Images->PDF, PDF->Images ZIP, Text Extract)
   extractedText: string;
   extractedMarkdown: string;
   isExtractingText: boolean;
-  onPhotosToA4Pdf: (files: File[], enhanceContrast: boolean, appendToWorkspace: boolean) => void;
+  onPhotosToA4Pdf: (
+    files: File[],
+    enhanceContrast: boolean,
+    appendToWorkspace: boolean
+  ) => void;
   onExportImageZip: (format: "png" | "jpeg", dpi: number) => void;
   onExtractText: () => void;
   onDownloadText: (format: "txt" | "md") => void;
 }
 
 export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
-  const { tool, pages, activePage } = props;
+  const { locale, tool, pages, activePage } = props;
+  const t = WORKBENCH_STRINGS[locale];
   const [rangeInput, setRangeInput] = useState("1-2");
   const [splitExpr, setSplitExpr] = useState("1-2; 3-4");
-  const [blankStyle, setBlankStyle] = useState<"plain" | "lined" | "grid">("lined");
+  const [blankStyle, setBlankStyle] = useState<"plain" | "lined" | "grid">(
+    "lined"
+  );
   const [photoEnhance, setPhotoEnhance] = useState(true);
   const [photoAppend, setPhotoAppend] = useState(false);
   const [zipFormat, setZipFormat] = useState<"png" | "jpeg">("png");
@@ -111,7 +115,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
 
   return (
     <aside
-      aria-label="Araç ayarları paneli"
+      aria-label={t.inspectorAsideAria}
       class="flex h-full flex-col border-s"
       style={{
         borderColor: "var(--border-hairline)",
@@ -123,27 +127,24 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
         {tool === "organize" && (
           <>
             <div>
-              <h2 class="text-sm font-bold">Sayfa Seçimi ve Yönetim</h2>
+              <h2 class="text-sm font-bold">{t.orgHeading}</h2>
               <p class="mt-0.5 text-xs" style={{ color: "var(--ink-muted)" }}>
-                Seçili sayfa: <strong style={{ color: "var(--ink-primary)" }}>{selectedCount}</strong> / {pages.length}
+                {t.orgSelected}{" "}
+                <strong style={{ color: "var(--ink-primary)" }}>
+                  {selectedCount}
+                </strong>{" "}
+                / {pages.length}
               </p>
 
               <div class="mt-3 grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    ["all", "Tümü"],
-                    ["odd", "Tek"],
-                    ["even", "Çift"],
-                    ["none", "Temizle"],
-                  ] as const
-                ).map(([k, lbl]) => (
+                {(["all", "odd", "even", "none"] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => props.onSelectPreset(k)}
                     class="pressable btn-subtle py-1.5 text-[11px] font-semibold"
                   >
-                    {lbl}
+                    {t.orgPresets[k]}
                   </button>
                 ))}
               </div>
@@ -152,9 +153,11 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 <input
                   type="text"
                   value={rangeInput}
-                  onInput={(e) => setRangeInput((e.currentTarget as HTMLInputElement).value)}
-                  placeholder="Örn: 1-3, 5"
-                  aria-label="Sayfa aralığı seç"
+                  onInput={(e) =>
+                    setRangeInput((e.currentTarget as HTMLInputElement).value)
+                  }
+                  placeholder={t.orgRangePlaceholder}
+                  aria-label={t.orgRangeAria}
                   class="ed-input flex-1"
                 />
                 <button
@@ -162,13 +165,16 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   onClick={() => props.onSelectRange(rangeInput)}
                   class="pressable btn-subtle shrink-0 px-3 text-xs font-semibold"
                 >
-                  Seç
+                  {t.orgSelectBtn}
                 </button>
               </div>
             </div>
 
-            <div class="border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="ed-label">Döndür ve Sil (Seçili veya Aktif Sayfa)</div>
+            <div
+              class="border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <div class="ed-label">{t.orgRotateDeleteLabel}</div>
               <div class="grid grid-cols-3 gap-1.5">
                 {([90, 180, 270] as const).map((deg) => (
                   <button
@@ -195,20 +201,17 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 }}
               >
                 <IconTrash size={14} />
-                <span>Seçili Sayfaları Sil ({selectedCount})</span>
+                <span>{t.orgDeleteSelected(selectedCount)}</span>
               </button>
             </div>
 
-            <div class="border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="ed-label">Boş Not Sayfası Ekle (A4)</div>
+            <div
+              class="border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <div class="ed-label">{t.orgBlankLabel}</div>
               <div class="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    ["plain", "Düz"],
-                    ["lined", "Çizgili"],
-                    ["grid", "Kareli"],
-                  ] as const
-                ).map(([st, lbl]) => (
+                {(["plain", "lined", "grid"] as const).map((st) => (
                   <button
                     key={st}
                     type="button"
@@ -217,7 +220,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       blankStyle === st ? "btn-ink" : "btn-subtle"
                     }`}
                   >
-                    {lbl}
+                    {t.orgBlankStyles[st]}
                   </button>
                 ))}
               </div>
@@ -227,14 +230,17 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-outline mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold"
               >
                 <IconPlus size={14} />
-                <span>Çalışma Masasına Boş Sayfa Ekle</span>
+                <span>{t.orgAddBlankBtn}</span>
               </button>
             </div>
 
-            <div class="border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
+            <div
+              class="border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
               <div class="mb-2 flex items-center gap-1.5 text-xs font-bold">
                 <IconScissors size={14} />
-                <span>PDF Böl ve Ayır (Split / Extract)</span>
+                <span>{t.orgSplitHeading}</span>
               </div>
 
               <button
@@ -244,18 +250,20 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-ink mb-2.5 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold"
               >
                 <IconDownload size={14} />
-                <span>Seçili Sayfaları Ayrı PDF İndir ({selectedCount})</span>
+                <span>{t.orgSplitSelectedBtn(selectedCount)}</span>
               </button>
 
               <label class="ed-label" htmlFor="split-ranges-input">
-                Aralık grupları (noktalı virgülle ayır)
+                {t.orgSplitRangeLabel}
               </label>
               <div class="flex gap-1.5">
                 <input
                   id="split-ranges-input"
                   type="text"
                   value={splitExpr}
-                  onInput={(e) => setSplitExpr((e.currentTarget as HTMLInputElement).value)}
+                  onInput={(e) =>
+                    setSplitExpr((e.currentTarget as HTMLInputElement).value)
+                  }
                   placeholder="1-2; 3-4"
                   class="ed-input flex-1"
                 />
@@ -265,7 +273,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   onClick={() => props.onSplitRanges(splitExpr)}
                   class="pressable btn-subtle shrink-0 px-3 text-xs font-semibold"
                 >
-                  ZIP Böl
+                  {t.orgSplitRangeBtn}
                 </button>
               </div>
 
@@ -275,7 +283,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 onClick={props.onSplitEveryPage}
                 class="pressable btn-subtle mt-2 flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-semibold"
               >
-                <span>Her Sayfayı Ayrı PDF Yap (ZIP)</span>
+                <span>{t.orgSplitEveryBtn}</span>
               </button>
             </div>
           </>
@@ -285,23 +293,23 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
         {tool === "annotate" && (
           <>
             <div>
-              <h2 class="text-sm font-bold">Üzerine Yaz, İmzala ve Kaşele</h2>
+              <h2 class="text-sm font-bold">{t.annHeading}</h2>
               <p class="mt-0.5 text-xs" style={{ color: "var(--ink-muted)" }}>
-                Aracı seç, sonra sayfa tuvalinde tıklayarak veya sürükleyerek yerleştir.
+                {t.annSubtitle}
               </p>
 
               <div class="mt-3 grid grid-cols-2 gap-1.5">
                 {(
                   [
-                    ["select", "Taşı / Seç"],
-                    ["text", "Metin Kutusu"],
-                    ["date", "Tarih Damgası"],
-                    ["check", "Onay İşareti ✓"],
-                    ["highlight", "Fosforlu Vurgu"],
-                    ["rect", "Dikdörtgen"],
-                    ["arrow", "Ok Çizimi"],
+                    "select",
+                    "text",
+                    "date",
+                    "check",
+                    "highlight",
+                    "rect",
+                    "arrow",
                   ] as const
-                ).map(([m, label]) => (
+                ).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -310,23 +318,28 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       props.drawMode === m ? "btn-ink" : "btn-subtle"
                     }`}
                   >
-                    {label}
+                    {t.annTools[m]}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
+            <div
+              class="grid grid-cols-2 gap-3 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
               <div>
                 <label class="ed-label" htmlFor="ann-color">
-                  Renk
+                  {t.annColorLabel}
                 </label>
                 <input
                   id="ann-color"
                   type="color"
                   value={props.drawColor}
                   onInput={(e) =>
-                    props.onSetDrawColor((e.currentTarget as HTMLInputElement).value)
+                    props.onSetDrawColor(
+                      (e.currentTarget as HTMLInputElement).value
+                    )
                   }
                   class="h-9 w-full cursor-pointer rounded-lg border p-1"
                   style={{ borderColor: "var(--border-hairline)" }}
@@ -334,7 +347,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
               </div>
               <div>
                 <label class="ed-label" htmlFor="ann-size">
-                  Yazı Boyutu ({props.drawFontSize}pt)
+                  {t.annFontSizeLabel(props.drawFontSize)}
                 </label>
                 <input
                   id="ann-size"
@@ -343,15 +356,20 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   max="32"
                   value={props.drawFontSize}
                   onInput={(e) =>
-                    props.onSetDrawFontSize(Number((e.currentTarget as HTMLInputElement).value))
+                    props.onSetDrawFontSize(
+                      Number((e.currentTarget as HTMLInputElement).value)
+                    )
                   }
                   class="mt-2 w-full"
                 />
               </div>
             </div>
 
-            <div class="space-y-2 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="ed-label">El Yazısı İmza ve Kurumsal Kaşe</div>
+            <div
+              class="space-y-2 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <div class="ed-label">{t.annSigSectionLabel}</div>
               <button
                 type="button"
                 disabled={!activePage}
@@ -359,7 +377,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-ink flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-bold"
               >
                 <IconPenTool size={14} />
-                <span>El Yazısı Bézier İmza Çiz</span>
+                <span>{t.annDrawSigBtn}</span>
               </button>
               <button
                 type="button"
@@ -368,13 +386,16 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-outline flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold"
               >
                 <IconStamp size={14} />
-                <span>Şeffaf PNG Kurumsal Kaşe Ekle</span>
+                <span>{t.annAddStampBtn}</span>
               </button>
 
               {props.savedSignatures.length > 0 && (
                 <div class="pt-2">
-                  <div class="mb-1.5 text-[11px] font-semibold" style={{ color: "var(--ink-muted)" }}>
-                    Hızlı Ekle (Cihazdaki IndexedDB Kasası)
+                  <div
+                    class="mb-1.5 text-[11px] font-semibold"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {t.annQuickInsertLabel}
                   </div>
                   <div class="grid grid-cols-2 gap-1.5">
                     {props.savedSignatures.slice(0, 6).map((item) => (
@@ -402,13 +423,16 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
             </div>
 
             {activePage && activePage.annotations.length > 0 && (
-              <div class="border-t pt-3" style={{ borderColor: "var(--border-hairline)" }}>
+              <div
+                class="border-t pt-3"
+                style={{ borderColor: "var(--border-hairline)" }}
+              >
                 <button
                   type="button"
                   onClick={props.onClearActiveAnnotations}
                   class="pressable btn-subtle w-full py-1.5 text-xs font-semibold"
                 >
-                  Bu Sayfadaki Eklemeleri Temizle ({activePage.annotations.length})
+                  {t.annClearPageBtn(activePage.annotations.length)}
                 </button>
               </div>
             )}
@@ -421,43 +445,60 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
             <div>
               <div class="flex items-center gap-1.5 text-sm font-bold">
                 <IconShieldAlert size={16} />
-                <span>Gerçek Kalıcı Karartma</span>
+                <span>{t.redHeading}</span>
               </div>
-              <p class="mt-1 text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-                Sayfa tuvalinde gizlenecek T.C. Kimlik No, telefon veya satırın üzerine
-                dikdörtgen çiz. Ardından{" "}
-                <strong style={{ color: "var(--ink-primary)" }}>Piksellere Yak</strong>{" "}
-                düğmesine bastığında ilgili sayfa yüksek DPI görsele dönüştürülür, pikseller
-                kalıcı siyaha boyanır ve alttaki metin ağacı tamamen kazınır.
+              <p
+                class="mt-1 text-xs leading-relaxed"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                {t.redDescBefore}
+                <strong style={{ color: "var(--ink-primary)" }}>
+                  {t.redDescStrong}
+                </strong>
+                {t.redDescAfter}
               </p>
             </div>
 
-            <div class="rounded-xl border p-3 text-xs" style={{ borderColor: "var(--border-hairline)", backgroundColor: "var(--surface-subtle)" }}>
+            <div
+              class="rounded-xl border p-3 text-xs"
+              style={{
+                borderColor: "var(--border-hairline)",
+                backgroundColor: "var(--surface-subtle)",
+              }}
+            >
               <div class="flex items-center justify-between">
-                <span style={{ color: "var(--ink-secondary)" }}>Aktif sayfadaki kutular:</span>
-                <span class="font-mono-code font-bold">{activePage?.redactions.length ?? 0}</span>
+                <span style={{ color: "var(--ink-secondary)" }}>
+                  {t.redActiveCount}
+                </span>
+                <span class="font-mono-code font-bold">
+                  {activePage?.redactions.length ?? 0}
+                </span>
               </div>
               <div class="mt-1 flex items-center justify-between">
-                <span style={{ color: "var(--ink-secondary)" }}>Belge toplamı:</span>
+                <span style={{ color: "var(--ink-secondary)" }}>
+                  {t.redTotalCount}
+                </span>
                 <span class="font-mono-code font-bold">{totalRedactions}</span>
               </div>
             </div>
 
             <div>
               <label class="ed-label" htmlFor="redact-dpi">
-                Piksel Yakma Çözünürlüğü (DPI)
+                {t.redDpiLabel}
               </label>
               <select
                 id="redact-dpi"
                 class="ed-input"
                 value={props.trueRedactionDpi}
                 onChange={(e) =>
-                  props.onSetRedactionDpi(Number((e.currentTarget as HTMLSelectElement).value))
+                  props.onSetRedactionDpi(
+                    Number((e.currentTarget as HTMLSelectElement).value)
+                  )
                 }
               >
-                <option value={180}>180 DPI (Hızlı ve hafif)</option>
-                <option value={216}>216 DPI (Önerilen — keskin baskı)</option>
-                <option value={300}>300 DPI (Arşiv / yüksek netlik)</option>
+                <option value={180}>{t.redDpi180}</option>
+                <option value={216}>{t.redDpi216}</option>
+                <option value={300}>{t.redDpi300}</option>
               </select>
             </div>
 
@@ -473,9 +514,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 <IconShieldCheck size={15} />
               )}
               <span>
-                {props.isBurningRedaction
-                  ? "Piksellere yakılıyor ve mühürleniyor..."
-                  : "Piksellere Yak ve Kalıcı Mühürle"}
+                {props.isBurningRedaction ? t.redBurnWorking : t.redBurnBtn}
               </span>
             </button>
 
@@ -485,13 +524,15 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 onClick={props.onClearActiveRedactions}
                 class="pressable btn-subtle w-full py-1.5 text-xs font-semibold"
               >
-                Bu Sayfadaki Sansür Kutularını Kaldır
+                {t.redClearPageBtn}
               </button>
             )}
 
-            <p class="text-[11px] leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-              Not: "Tek Tıkla İndir" sırasında henüz mühürlenmemiş sansür kutuları da otomatik
-              olarak True Pixel Redaction ile kalıcı yakılır.
+            <p
+              class="text-[11px] leading-relaxed"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              {t.redAutoNote}
             </p>
           </>
         )}
@@ -499,10 +540,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
         {/* === 4. NUMBERING, WATERMARK & METADATA SCRUBBER === */}
         {tool === "polish" && (
           <>
-            {/* Page Numbering & Bates */}
             <div class="space-y-3">
               <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold">Sayfa & Bates Numaralandırma</h2>
+                <h2 class="text-sm font-bold">{t.polNumHeading}</h2>
                 <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
                   <input
                     type="checkbox"
@@ -514,14 +554,14 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     }
                     class="h-4 w-4 accent-current"
                   />
-                  <span>Aktif</span>
+                  <span>{t.activeLabel}</span>
                 </label>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="ed-label" htmlFor="num-mode">
-                    Biçim
+                    {t.polFormatLabel}
                   </label>
                   <select
                     id="num-mode"
@@ -534,14 +574,14 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       })
                     }
                   >
-                    <option value="page-of-total">Sayfa 1 / N</option>
-                    <option value="simple">Sadece 1, 2, 3</option>
-                    <option value="bates">Bates (BZK-0001)</option>
+                    <option value="page-of-total">{t.polModePageOfTotal}</option>
+                    <option value="simple">{t.polModeSimple}</option>
+                    <option value="bates">{t.polModeBates}</option>
                   </select>
                 </div>
                 <div>
                   <label class="ed-label" htmlFor="num-pos">
-                    Konum
+                    {t.polPosLabel}
                   </label>
                   <select
                     id="num-pos"
@@ -554,11 +594,19 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       })
                     }
                   >
-                    <option value="bottom-center">Alt Orta</option>
-                    <option value="bottom-right">Alt Sağ</option>
-                    <option value="bottom-left">Alt Sol</option>
-                    <option value="top-right">Üst Sağ</option>
-                    <option value="top-center">Üst Orta</option>
+                    {(
+                      [
+                        "bottom-center",
+                        "bottom-right",
+                        "bottom-left",
+                        "top-right",
+                        "top-center",
+                      ] as const
+                    ).map((pos) => (
+                      <option key={pos} value={pos}>
+                        {t.polPositions[pos]}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -566,7 +614,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="ed-label" htmlFor="num-prefix">
-                    Ön Ek
+                    {t.polPrefixLabel}
                   </label>
                   <input
                     id="num-prefix"
@@ -578,12 +626,16 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                         prefix: (e.currentTarget as HTMLInputElement).value,
                       })
                     }
-                    placeholder={props.numbering.mode === "bates" ? "BZK" : "Sayfa"}
+                    placeholder={
+                      props.numbering.mode === "bates"
+                        ? "BZK"
+                        : t.defaultNumberPrefix
+                    }
                   />
                 </div>
                 <div>
                   <label class="ed-label" htmlFor="num-start">
-                    Başlangıç No
+                    {t.polStartLabel}
                   </label>
                   <input
                     id="num-start"
@@ -604,10 +656,12 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
               </div>
             </div>
 
-            {/* Watermark */}
-            <div class="space-y-3 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
+            <div
+              class="space-y-3 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
               <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold">Çapraz Filigran</h2>
+                <h2 class="text-sm font-bold">{t.polWmHeading}</h2>
                 <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
                   <input
                     type="checkbox"
@@ -619,12 +673,12 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     }
                     class="h-4 w-4 accent-current"
                   />
-                  <span>Aktif</span>
+                  <span>{t.activeLabel}</span>
                 </label>
               </div>
 
               <div class="flex flex-wrap gap-1.5">
-                {["ÖRNEKTİR", "GİZLİ", "TASLAK", "KOPYADIR"].map((preset) => (
+                {t.polWmPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -640,7 +694,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
 
               <div>
                 <label class="ed-label" htmlFor="wm-text">
-                  Filigran Metni
+                  {t.polWmTextLabel}
                 </label>
                 <input
                   id="wm-text"
@@ -658,7 +712,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="ed-label" htmlFor="wm-opacity">
-                    Opaklık ({Math.round(props.watermark.opacity * 100)}%)
+                    {t.polWmOpacity(Math.round(props.watermark.opacity * 100))}
                   </label>
                   <input
                     id="wm-opacity"
@@ -669,7 +723,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     value={props.watermark.opacity}
                     onInput={(e) =>
                       props.onChangeWatermark({
-                        opacity: Number((e.currentTarget as HTMLInputElement).value),
+                        opacity: Number(
+                          (e.currentTarget as HTMLInputElement).value
+                        ),
                       })
                     }
                     class="w-full"
@@ -677,7 +733,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 </div>
                 <div>
                   <label class="ed-label" htmlFor="wm-size">
-                    Boyut ({props.watermark.fontSize}pt)
+                    {t.polWmSize(props.watermark.fontSize)}
                   </label>
                   <input
                     id="wm-size"
@@ -687,7 +743,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     value={props.watermark.fontSize}
                     onInput={(e) =>
                       props.onChangeWatermark({
-                        fontSize: Number((e.currentTarget as HTMLInputElement).value),
+                        fontSize: Number(
+                          (e.currentTarget as HTMLInputElement).value
+                        ),
                       })
                     }
                     class="w-full"
@@ -696,11 +754,11 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
               </div>
             </div>
 
-            {/* Metadata Scrubber */}
-            <div class="space-y-3 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold">Meta Veri Temizleyici</h2>
-              </div>
+            <div
+              class="space-y-3 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <h2 class="text-sm font-bold">{t.polMetaHeading}</h2>
 
               <label
                 class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs"
@@ -722,10 +780,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   class="mt-0.5 h-4 w-4 accent-current"
                 />
                 <span>
-                  <strong class="block">Tüm gizli meta verileri tek tıkla sıfırla</strong>
+                  <strong class="block">{t.polScrubTitle}</strong>
                   <span style={{ color: "var(--ink-secondary)" }}>
-                    Yazar, oluşturucu yazılım, üretici, anahtar kelimeler ve tarih damgaları
-                    çıktı PDF'ten tamamen temizlenir.
+                    {t.polScrubDesc}
                   </span>
                 </span>
               </label>
@@ -734,7 +791,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 <div class="space-y-2">
                   <div>
                     <label class="ed-label" htmlFor="meta-title">
-                      Belge Başlığı
+                      {t.polMetaTitle}
                     </label>
                     <input
                       id="meta-title"
@@ -750,7 +807,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   </div>
                   <div>
                     <label class="ed-label" htmlFor="meta-author">
-                      Yazar
+                      {t.polMetaAuthor}
                     </label>
                     <input
                       id="meta-author"
@@ -782,7 +839,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 }`}
               >
                 <IconPrinter size={14} />
-                <span>N-Up Tasarruf</span>
+                <span>{t.prtNupTab}</span>
               </button>
               <button
                 type="button"
@@ -792,21 +849,24 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 }`}
               >
                 <IconIdCard size={14} />
-                <span>Kimlik Dizici</span>
+                <span>{t.prtCardTab}</span>
               </button>
             </div>
 
             {props.printSubMode === "nup" ? (
               <div class="space-y-3.5">
                 <div>
-                  <h2 class="text-sm font-bold">Fotokopi Tasarruf Modu (N-Up)</h2>
-                  <p class="mt-0.5 text-xs" style={{ color: "var(--ink-muted)" }}>
-                    2 veya 4 PDF sayfasını tek bir A4 yaprağına yan yana ızgara halinde dizer.
+                  <h2 class="text-sm font-bold">{t.prtNupHeading}</h2>
+                  <p
+                    class="mt-0.5 text-xs"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {t.prtNupSub}
                   </p>
                 </div>
 
                 <div>
-                  <div class="ed-label">Yaprak Başına Sayfa</div>
+                  <div class="ed-label">{t.prtPagesPerSheet}</div>
                   <div class="grid grid-cols-2 gap-2">
                     {([2, 4] as const).map((n) => (
                       <button
@@ -814,10 +874,12 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                         type="button"
                         onClick={() => props.onChangeNUp({ pagesPerSheet: n })}
                         class={`pressable py-2 text-xs font-bold ${
-                          props.nupConfig.pagesPerSheet === n ? "btn-ink" : "btn-subtle"
+                          props.nupConfig.pagesPerSheet === n
+                            ? "btn-ink"
+                            : "btn-subtle"
                         }`}
                       >
-                        {n}-Up ({n === 2 ? "%50" : "%75"} Tasarruf)
+                        {t.prtNupOption(n, n === 2 ? 50 : 75)}
                       </button>
                     ))}
                   </div>
@@ -825,7 +887,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
 
                 <div>
                   <label class="ed-label" htmlFor="nup-orient">
-                    A4 Yönü
+                    {t.prtOrientLabel}
                   </label>
                   <select
                     id="nup-orient"
@@ -838,16 +900,16 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       })
                     }
                   >
-                    <option value="auto">Otomatik (2-Up Yatay, 4-Up Dikey)</option>
-                    <option value="landscape">Yatay A4</option>
-                    <option value="portrait">Dikey A4</option>
+                    <option value="auto">{t.prtOrientAuto}</option>
+                    <option value="landscape">{t.prtOrientLandscape}</option>
+                    <option value="portrait">{t.prtOrientPortrait}</option>
                   </select>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="ed-label" htmlFor="nup-margin">
-                      Kenar Boşluğu ({props.nupConfig.marginMm} mm)
+                      {t.prtMarginLabel(props.nupConfig.marginMm)}
                     </label>
                     <input
                       id="nup-margin"
@@ -857,7 +919,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       value={props.nupConfig.marginMm}
                       onInput={(e) =>
                         props.onChangeNUp({
-                          marginMm: Number((e.currentTarget as HTMLInputElement).value),
+                          marginMm: Number(
+                            (e.currentTarget as HTMLInputElement).value
+                          ),
                         })
                       }
                       class="w-full"
@@ -865,7 +929,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   </div>
                   <div>
                     <label class="ed-label" htmlFor="nup-gap">
-                      Ara Boşluk ({props.nupConfig.gapMm} mm)
+                      {t.prtGapLabel(props.nupConfig.gapMm)}
                     </label>
                     <input
                       id="nup-gap"
@@ -875,7 +939,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       value={props.nupConfig.gapMm}
                       onInput={(e) =>
                         props.onChangeNUp({
-                          gapMm: Number((e.currentTarget as HTMLInputElement).value),
+                          gapMm: Number(
+                            (e.currentTarget as HTMLInputElement).value
+                          ),
                         })
                       }
                       class="w-full"
@@ -889,12 +955,13 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     checked={props.nupConfig.drawBorders}
                     onChange={(e) =>
                       props.onChangeNUp({
-                        drawBorders: (e.currentTarget as HTMLInputElement).checked,
+                        drawBorders: (e.currentTarget as HTMLInputElement)
+                          .checked,
                       })
                     }
                     class="h-4 w-4 accent-current"
                   />
-                  <span>Sayfa kenarlarına ince kesim çizgisi ekle</span>
+                  <span>{t.prtDrawBorders}</span>
                 </label>
 
                 <button
@@ -903,18 +970,23 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                   onClick={props.onExportNUp}
                   class="pressable btn-ink flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold"
                 >
-                  {props.isBusyAction ? <IconLoader size={15} /> : <IconDownload size={15} />}
-                  <span>{props.nupConfig.pagesPerSheet}-Up A4 PDF İndir</span>
+                  {props.isBusyAction ? (
+                    <IconLoader size={15} />
+                  ) : (
+                    <IconDownload size={15} />
+                  )}
+                  <span>{t.prtExportNupBtn(props.nupConfig.pagesPerSheet)}</span>
                 </button>
               </div>
             ) : (
-              /* Official ID Card A4 Arranger */
               <div class="space-y-3.5">
                 <div>
-                  <h2 class="text-sm font-bold">Resmi Evrak Kimlik Kartı A4 Dizici</h2>
-                  <p class="mt-0.5 text-xs" style={{ color: "var(--ink-muted)" }}>
-                    T.C. Kimlik, öğrenci kartı veya ehliyetin ön-arka fotoğrafını gerçek
-                    ISO/IEC 7810 ID-1 boyutunda (85,6 × 53,98 mm) tek A4'e hizalar.
+                  <h2 class="text-sm font-bold">{t.prtCardHeading}</h2>
+                  <p
+                    class="mt-0.5 text-xs"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {t.prtCardSub}
                   </p>
                 </div>
 
@@ -948,7 +1020,11 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     class="pressable btn-outline flex flex-col items-center gap-1 py-3 text-xs font-semibold"
                   >
                     <IconUpload size={15} />
-                    <span>{props.idCardConfig.frontDataUrl ? "Ön Yüz Değiştir" : "Ön Yüz Seç"}</span>
+                    <span>
+                      {props.idCardConfig.frontDataUrl
+                        ? t.prtFrontChange
+                        : t.prtFrontPick}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -956,37 +1032,47 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     class="pressable btn-outline flex flex-col items-center gap-1 py-3 text-xs font-semibold"
                   >
                     <IconUpload size={15} />
-                    <span>{props.idCardConfig.backDataUrl ? "Arka Yüz Değiştir" : "Arka Yüz Seç"}</span>
+                    <span>
+                      {props.idCardConfig.backDataUrl
+                        ? t.prtBackChange
+                        : t.prtBackPick}
+                    </span>
                   </button>
                 </div>
 
                 <div>
-                  <div class="ed-label">A4 Yerleşimi</div>
+                  <div class="ed-label">{t.prtCardLayoutLabel}</div>
                   <div class="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => props.onChangeIdCard({ layout: "stacked" })}
                       class={`pressable py-1.5 text-xs font-semibold ${
-                        props.idCardConfig.layout === "stacked" ? "btn-ink" : "btn-subtle"
+                        props.idCardConfig.layout === "stacked"
+                          ? "btn-ink"
+                          : "btn-subtle"
                       }`}
                     >
-                      Alt Alta (Klasik)
+                      {t.prtCardStacked}
                     </button>
                     <button
                       type="button"
-                      onClick={() => props.onChangeIdCard({ layout: "side-by-side" })}
+                      onClick={() =>
+                        props.onChangeIdCard({ layout: "side-by-side" })
+                      }
                       class={`pressable py-1.5 text-xs font-semibold ${
-                        props.idCardConfig.layout === "side-by-side" ? "btn-ink" : "btn-subtle"
+                        props.idCardConfig.layout === "side-by-side"
+                          ? "btn-ink"
+                          : "btn-subtle"
                       }`}
                     >
-                      Yan Yana
+                      {t.prtCardSideBySide}
                     </button>
                   </div>
                 </div>
 
                 <div>
                   <label class="ed-label" htmlFor="idcard-label">
-                    İsteğe Bağlı Üst Başlık
+                    {t.prtCardTitleLabel}
                   </label>
                   <input
                     id="idcard-label"
@@ -998,7 +1084,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                         labelText: (e.currentTarget as HTMLInputElement).value,
                       })
                     }
-                    placeholder="Örn: Kimlik Fotokopisi — Yalnızca Kayıt İçindir"
+                    placeholder={t.prtCardTitlePlaceholder}
                   />
                 </div>
 
@@ -1008,12 +1094,13 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     checked={props.idCardConfig.drawCutMarks}
                     onChange={(e) =>
                       props.onChangeIdCard({
-                        drawCutMarks: (e.currentTarget as HTMLInputElement).checked,
+                        drawCutMarks: (e.currentTarget as HTMLInputElement)
+                          .checked,
                       })
                     }
                     class="h-4 w-4 accent-current"
                   />
-                  <span>Köşe kesim işaretleri ve ölçü etiketi ekle</span>
+                  <span>{t.prtCardCutMarks}</span>
                 </label>
 
                 <label class="flex cursor-pointer items-center gap-2 text-xs font-medium">
@@ -1022,25 +1109,31 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     checked={props.idCardConfig.enhanceContrast}
                     onChange={(e) =>
                       props.onChangeIdCard({
-                        enhanceContrast: (e.currentTarget as HTMLInputElement).checked,
+                        enhanceContrast: (e.currentTarget as HTMLInputElement)
+                          .checked,
                       })
                     }
                     class="h-4 w-4 accent-current"
                   />
-                  <span>Fotokopi için otomatik kontrast iyileştir</span>
+                  <span>{t.prtCardContrast}</span>
                 </label>
 
                 <button
                   type="button"
                   disabled={
-                    (!props.idCardConfig.frontDataUrl && !props.idCardConfig.backDataUrl) ||
+                    (!props.idCardConfig.frontDataUrl &&
+                      !props.idCardConfig.backDataUrl) ||
                     props.isBusyAction
                   }
                   onClick={props.onExportIdCard}
                   class="pressable btn-ink flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold"
                 >
-                  {props.isBusyAction ? <IconLoader size={15} /> : <IconDownload size={15} />}
-                  <span>Kimlik A4 PDF İndir</span>
+                  {props.isBusyAction ? (
+                    <IconLoader size={15} />
+                  ) : (
+                    <IconDownload size={15} />
+                  )}
+                  <span>{t.prtCardExportBtn}</span>
                 </button>
               </div>
             )}
@@ -1050,15 +1143,13 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
         {/* === 6. IMAGE & TEXT CONVERTERS === */}
         {tool === "convert" && (
           <>
-            {/* Multi-photo to A4 PDF */}
             <div class="space-y-2.5">
               <div class="flex items-center gap-1.5 text-sm font-bold">
                 <IconImage size={15} />
-                <span>Defter / Tahta Fotoğrafları → A4 PDF</span>
+                <span>{t.cvtPhotosHeading}</span>
               </div>
               <p class="text-xs" style={{ color: "var(--ink-muted)" }}>
-                Çoklu JPG, PNG veya WebP seç; otomatik A4 kenar boşluğu ve kontrast
-                iyileştirmesiyle tek PDF oluştur.
+                {t.cvtPhotosSub}
               </p>
 
               <input
@@ -1068,7 +1159,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 accept="image/png,image/jpeg,image/webp"
                 class="hidden"
                 onChange={(e) => {
-                  const files = Array.from((e.currentTarget as HTMLInputElement).files ?? []);
+                  const files = Array.from(
+                    (e.currentTarget as HTMLInputElement).files ?? []
+                  );
                   if (files.length > 0) {
                     props.onPhotosToA4Pdf(files, photoEnhance, photoAppend);
                   }
@@ -1080,20 +1173,24 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 <input
                   type="checkbox"
                   checked={photoEnhance}
-                  onChange={(e) => setPhotoEnhance((e.currentTarget as HTMLInputElement).checked)}
+                  onChange={(e) =>
+                    setPhotoEnhance((e.currentTarget as HTMLInputElement).checked)
+                  }
                   class="h-4 w-4 accent-current"
                 />
-                <span>Otomatik beyaz zemin & kontrast iyileştirme</span>
+                <span>{t.cvtPhotosEnhance}</span>
               </label>
 
               <label class="flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={photoAppend}
-                  onChange={(e) => setPhotoAppend((e.currentTarget as HTMLInputElement).checked)}
+                  onChange={(e) =>
+                    setPhotoAppend((e.currentTarget as HTMLInputElement).checked)
+                  }
                   class="h-4 w-4 accent-current"
                 />
-                <span>İndirmek yerine mevcut çalışma masasına ekle</span>
+                <span>{t.cvtPhotosAppend}</span>
               </label>
 
               <button
@@ -1103,28 +1200,34 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-ink flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold"
               >
                 <IconUpload size={14} />
-                <span>Fotoğrafları Seç ve A4 PDF Yap</span>
+                <span>{t.cvtPhotosBtn}</span>
               </button>
             </div>
 
-            {/* PDF to High-DPI Image ZIP */}
-            <div class="space-y-2.5 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
-              <div class="text-sm font-bold">PDF → Yüksek DPI Görsel Dizisi (ZIP)</div>
+            <div
+              class="space-y-2.5 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
+              <div class="text-sm font-bold">{t.cvtZipHeading}</div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="ed-label" htmlFor="zip-fmt">
-                    Biçim
+                    {t.cvtZipFmtLabel}
                   </label>
                   <select
                     id="zip-fmt"
                     class="ed-input"
                     value={zipFormat}
                     onChange={(e) =>
-                      setZipFormat((e.currentTarget as HTMLSelectElement).value as "png" | "jpeg")
+                      setZipFormat(
+                        (e.currentTarget as HTMLSelectElement).value as
+                          | "png"
+                          | "jpeg"
+                      )
                     }
                   >
-                    <option value="png">PNG (Kayıpsız)</option>
-                    <option value="jpeg">JPG (Kompakt)</option>
+                    <option value="png">{t.cvtZipPng}</option>
+                    <option value="jpeg">{t.cvtZipJpg}</option>
                   </select>
                 </div>
                 <div>
@@ -1136,7 +1239,9 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     class="ed-input"
                     value={zipDpi}
                     onChange={(e) =>
-                      setZipDpi(Number((e.currentTarget as HTMLSelectElement).value))
+                      setZipDpi(
+                        Number((e.currentTarget as HTMLSelectElement).value)
+                      )
                     }
                   >
                     <option value={150}>150 DPI</option>
@@ -1152,15 +1257,17 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 class="pressable btn-outline flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold"
               >
                 <IconDownload size={14} />
-                <span>Tüm Sayfaları ZIP İndir ({pages.length} sayfa)</span>
+                <span>{t.cvtZipBtn(pages.length)}</span>
               </button>
             </div>
 
-            {/* Extract Plain Text & Markdown */}
-            <div class="space-y-2.5 border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
+            <div
+              class="space-y-2.5 border-t pt-4"
+              style={{ borderColor: "var(--border-hairline)" }}
+            >
               <div class="flex items-center gap-1.5 text-sm font-bold">
                 <IconFileText size={15} />
-                <span>Metin Çıkar (.txt / .md)</span>
+                <span>{t.cvtTextHeading}</span>
               </div>
 
               <button
@@ -1169,9 +1276,13 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                 onClick={props.onExtractText}
                 class="pressable btn-subtle flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold"
               >
-                {props.isExtractingText ? <IconLoader size={14} /> : <IconFileText size={14} />}
+                {props.isExtractingText ? (
+                  <IconLoader size={14} />
+                ) : (
+                  <IconFileText size={14} />
+                )}
                 <span>
-                  {props.isExtractingText ? "Metin çıkarılıyor..." : "Belgedeki Metni Çıkar"}
+                  {props.isExtractingText ? t.cvtTextWorking : t.cvtTextBtn}
                 </span>
               </button>
 
@@ -1181,7 +1292,7 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                     readOnly
                     rows={7}
                     value={props.extractedText}
-                    aria-label="Çıkarılan PDF metni"
+                    aria-label={t.cvtTextAria}
                     class="ed-input font-mono-code text-[11px] leading-relaxed"
                   />
                   <div class="grid grid-cols-3 gap-1.5">
@@ -1194,22 +1305,26 @@ export function InspectorPanel(props: InspectorPanelProps): JSX.Element {
                       }}
                       class="pressable btn-subtle inline-flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold"
                     >
-                      {copiedText ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                      <span>{copiedText ? "Kopyalandı" : "Kopyala"}</span>
+                      {copiedText ? (
+                        <IconCheck size={12} />
+                      ) : (
+                        <IconCopy size={12} />
+                      )}
+                      <span>{copiedText ? t.cvtCopied : t.cvtCopy}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => props.onDownloadText("txt")}
                       class="pressable btn-subtle py-1.5 text-[11px] font-semibold"
                     >
-                      .TXT İndir
+                      {t.cvtDownloadTxt}
                     </button>
                     <button
                       type="button"
                       onClick={() => props.onDownloadText("md")}
                       class="pressable btn-subtle py-1.5 text-[11px] font-semibold"
                     >
-                      .MD İndir
+                      {t.cvtDownloadMd}
                     </button>
                   </div>
                 </>
